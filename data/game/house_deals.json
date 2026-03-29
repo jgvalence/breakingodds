@@ -1,0 +1,102 @@
+[
+  {
+    "id": "ghost_line",
+    "label_key": "deal.ghost_line.label",
+    "description_key": "deal.ghost_line.description",
+    "label": "Ghost Line",
+    "description": "First reserve swap keeps the better value, but your first burn each round also burns another line.",
+    "blessing_id": "smuggler_smile",
+    "curse_id": "cold_shoulder",
+    "weight": 3
+  },
+  {
+    "id": "velvet_exit",
+    "label_key": "deal.velvet_exit.label",
+    "description_key": "deal.velvet_exit.description",
+    "label": "Velvet Exit",
+    "description": "Banking clean pays more gold, but you must hold at least 1 die before every reroll.",
+    "blessing_id": "velvet_stamp",
+    "curse_id": "pit_boss_grip",
+    "weight": 3
+  },
+  {
+    "id": "family_tab",
+    "label_key": "deal.family_tab.label",
+    "description_key": "deal.family_tab.description",
+    "label": "Family Tab",
+    "description": "Full House gets stronger, but straights become much weaker.",
+    "blessing_id": "family_favor",
+    "curse_id": "crooked_stairs",
+    "weight": 3
+  },
+  {
+    "id": "soft_rig",
+    "label_key": "deal.soft_rig.label",
+    "description_key": "deal.soft_rig.description",
+    "label": "Soft Rig",
+    "description": "Your first burn gives one extra roll next attempt, but every cleared round pays less gold.",
+    "blessing_id": "soft_landing",
+    "curse_id": "silent_tithe",
+    "weight": 3
+  },
+  {
+    "id": "current_account",
+    "label_key": "deal.current_account.label",
+    "description_key": "deal.current_account.description",
+    "label": "Current Account",
+    "description": "Chance surges while reserve remains, but every future target rises.",
+    "blessing_id": "backroom_current",
+    "curse_id": "house_edge",
+    "weight": 3
+  },
+  {
+    "id": "smuggler_levy",
+    "label_key": "deal.smuggler_levy.label",
+    "description_key": "deal.smuggler_levy.description",
+    "label": "Smuggler Levy",
+    "description": "Reserve swaps stay smooth, but Chance gets taxed hard.",
+    "blessing_id": "smuggler_smile",
+    "curse_id": "jackpot_levy",
+    "weight": 2
+  },
+  {
+    "id": "glowing_thumb",
+    "label_key": "deal.glowing_thumb.label",
+    "description_key": "deal.glowing_thumb.description",
+    "label": "Glowing Thumb",
+    "description": "Chance scores higher, but every attempt loses one roll.",
+    "blessing_id": "parlor_glow",
+    "curse_id": "rusted_thumb",
+    "weight": 2
+  },
+  {
+    "id": "backroom_clamp",
+    "label_key": "deal.backroom_clamp.label",
+    "description_key": "deal.backroom_clamp.description",
+    "label": "Backroom Clamp",
+    "description": "Reserve-fed Chance surges, but you must hold at least 1 die before every reroll.",
+    "blessing_id": "backroom_current",
+    "curse_id": "pit_boss_grip",
+    "weight": 2
+  },
+  {
+    "id": "family_edge",
+    "label_key": "deal.family_edge.label",
+    "description_key": "deal.family_edge.description",
+    "label": "Family Edge",
+    "description": "Full House hits harder, but every future target rises.",
+    "blessing_id": "family_favor",
+    "curse_id": "house_edge",
+    "weight": 2
+  },
+  {
+    "id": "soft_grip",
+    "label_key": "deal.soft_grip.label",
+    "description_key": "deal.soft_grip.description",
+    "label": "Soft Grip",
+    "description": "Your first burn refunds a roll next attempt, but you must hold at least 1 die before every reroll.",
+    "blessing_id": "soft_landing",
+    "curse_id": "pit_boss_grip",
+    "weight": 2
+  }
+]

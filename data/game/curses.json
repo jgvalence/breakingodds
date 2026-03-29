@@ -1,0 +1,80 @@
+[
+  {
+    "id": "house_edge",
+    "label_key": "curse.house_edge.label",
+    "description_key": "curse.house_edge.description",
+    "label": "House Edge",
+    "description": "+12 to every round target.",
+    "rarity": "common",
+    "weight": 4,
+    "effect_kind": "round_target_bonus",
+    "value": 12
+  },
+  {
+    "id": "silent_tithe",
+    "label_key": "curse.silent_tithe.label",
+    "description_key": "curse.silent_tithe.description",
+    "label": "Silent Tithe",
+    "description": "Each cleared round pays 2 less gold.",
+    "rarity": "common",
+    "weight": 3,
+    "effect_kind": "reward_gold_delta",
+    "value": -2
+  },
+  {
+    "id": "rusted_thumb",
+    "label_key": "curse.rusted_thumb.label",
+    "description_key": "curse.rusted_thumb.description",
+    "label": "Rusted Thumb",
+    "description": "Lose 1 roll on every attempt.",
+    "rarity": "rare",
+    "weight": 1,
+    "effect_kind": "rolls_per_turn_delta",
+    "value": -1
+  },
+  {
+    "id": "cold_shoulder",
+    "label_key": "curse.cold_shoulder.label",
+    "description_key": "curse.cold_shoulder.description",
+    "label": "Cold Shoulder",
+    "description": "The first burned category each round also burns one extra empty line.",
+    "rarity": "rare",
+    "weight": 2,
+    "effect_kind": "miss_burns_extra_category_once",
+    "value": 1
+  },
+  {
+    "id": "pit_boss_grip",
+    "label_key": "curse.pit_boss_grip.label",
+    "description_key": "curse.pit_boss_grip.description",
+    "label": "Pit Boss Grip",
+    "description": "Before each reroll, you must hold at least 1 die.",
+    "rarity": "rare",
+    "weight": 2,
+    "effect_kind": "must_hold_one_to_reroll"
+  },
+  {
+    "id": "crooked_stairs",
+    "label_key": "curse.crooked_stairs.label",
+    "description_key": "curse.crooked_stairs.description",
+    "label": "Crooked Stairs",
+    "description": "Sequence of 5 loses 2 Mult.",
+    "rarity": "common",
+    "weight": 3,
+    "category_mult_bonuses": {
+      "sequence_of_five": -2
+    }
+  },
+  {
+    "id": "jackpot_levy",
+    "label_key": "curse.jackpot_levy.label",
+    "description_key": "curse.jackpot_levy.description",
+    "label": "Jackpot Levy",
+    "description": "Chance loses 9 score.",
+    "rarity": "common",
+    "weight": 3,
+    "category_bonuses": {
+      "chance": -9
+    }
+  }
+]

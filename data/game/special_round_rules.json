@@ -1,0 +1,81 @@
+[
+    {
+        "id": "brass_grip",
+        "label_key": "special_round.brass_grip.label",
+        "description_key": "special_round.brass_grip.description",
+        "effect_kind": "must_hold_one_to_reroll",
+        "min_cycle": 1
+    },
+    {
+        "id": "closed_register",
+        "label_key": "special_round.closed_register.label",
+        "description_key": "special_round.closed_register.description",
+        "effect_kind": "no_cash_out",
+        "min_cycle": 1
+    },
+    {
+        "id": "chance_levy",
+        "label_key": "special_round.chance_levy.label",
+        "description_key": "special_round.chance_levy.description",
+        "category_bonuses": {
+            "chance": -8
+        },
+        "min_cycle": 2
+    },
+    {
+        "id": "backroom_blackout",
+        "label_key": "special_round.backroom_blackout.label",
+        "description_key": "special_round.backroom_blackout.description",
+        "effect_kind": "reserve_locked",
+        "min_cycle": 2
+    },
+    {
+        "id": "crooked_stairs",
+        "label_key": "special_round.crooked_stairs.label",
+        "description_key": "special_round.crooked_stairs.description",
+        "category_mult_bonuses": {
+            "sequence_of_five": -2
+        },
+        "min_cycle": 3
+    },
+    {
+        "id": "short_stack",
+        "label_key": "special_round.short_stack.label",
+        "description_key": "special_round.short_stack.description",
+        "effect_kind": "rolls_per_turn_delta",
+        "value": -1,
+        "min_cycle": 4
+    },
+    {
+        "id": "loaded_ledger",
+        "label_key": "special_round.loaded_ledger.label",
+        "description_key": "special_round.loaded_ledger.description",
+        "effect_kind": "miss_burns_extra_category_once",
+        "min_cycle": 3
+    },
+    {
+        "id": "jackpot_audit",
+        "label_key": "special_round.jackpot_audit.label",
+        "description_key": "special_round.jackpot_audit.description",
+        "category_mult_bonuses": {
+            "four_of_a_kind": -1,
+            "five_of_a_kind": -2
+        },
+        "min_cycle": 4
+    },
+    {
+        "id": "iron_grip",
+        "label_key": "special_round.iron_grip.label",
+        "description_key": "special_round.iron_grip.description",
+        "effect_kind": "auto_hold_random_after_roll",
+        "threshold": 1,
+        "min_cycle": 5
+    },
+    {
+        "id": "thin_margin",
+        "label_key": "special_round.thin_margin.label",
+        "description_key": "special_round.thin_margin.description",
+        "matched_mult_bonus": -1,
+        "min_cycle": 5
+    }
+]

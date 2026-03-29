@@ -1,0 +1,111 @@
+[
+  {
+    "id": "crooked_workbench",
+    "label_key": "event.crooked_workbench.label",
+    "description_key": "event.crooked_workbench.description",
+    "label": "Crooked Workbench",
+    "description": "The house mechanic offers to rig one die before the next draw.",
+    "choices": [
+      {
+        "id": "polish_pip",
+        "label_key": "event.crooked_workbench.choice.polish_pip.label",
+        "description_key": "event.crooked_workbench.choice.polish_pip.description",
+        "label": "Polish a Pip",
+        "description": "+1 to one chosen face on any die in the bag.",
+        "effect_kind": "shift_face",
+        "delta": 1
+      },
+      {
+        "id": "load_the_edge",
+        "label_key": "event.crooked_workbench.choice.load_the_edge.label",
+        "description_key": "event.crooked_workbench.choice.load_the_edge.description",
+        "label": "Load the Edge",
+        "description": "Rewrite one chosen face to 6.",
+        "effect_kind": "set_face",
+        "value": 6
+      }
+    ]
+  },
+  {
+    "id": "smuggler_tunnel",
+    "label_key": "event.smuggler_tunnel.label",
+    "description_key": "event.smuggler_tunnel.description",
+    "label": "Smuggler Tunnel",
+    "description": "A hidden corridor lets you cut back into the reserve before the market notices.",
+    "choices": [
+      {
+        "id": "ghost_draw",
+        "label_key": "event.smuggler_tunnel.choice.ghost_draw.label",
+        "description_key": "event.smuggler_tunnel.choice.ghost_draw.description",
+        "label": "Ghost Draw",
+        "description": "Choose one active die. It is replaced by a random reserve die and rerolled.",
+        "effect_kind": "redraw_from_reserve"
+      },
+      {
+        "id": "taxed_purge",
+        "label_key": "event.smuggler_tunnel.choice.taxed_purge.label",
+        "description_key": "event.smuggler_tunnel.choice.taxed_purge.description",
+        "label": "Taxed Purge",
+        "description": "Choose one die to purge, but lose 2 gold.",
+        "effect_kind": "purge_standard",
+        "gold_delta": -2
+      }
+    ]
+  },
+  {
+    "id": "loaded_press",
+    "label_key": "event.loaded_press.label",
+    "description_key": "event.loaded_press.description",
+    "label": "Loaded Press",
+    "description": "A bent press can rewrite an entire die, but every pattern comes with a flaw.",
+    "choices": [
+      {
+        "id": "crown_the_top",
+        "label_key": "event.loaded_press.choice.crown_the_top.label",
+        "description_key": "event.loaded_press.choice.crown_the_top.description",
+        "label": "Crown the Top",
+        "description": "Rewrite a die to 1-2-3-6-6-6. Higher ceiling, shakier floor.",
+        "effect_kind": "replace_faces",
+        "faces": [1, 2, 3, 6, 6, 6]
+      },
+      {
+        "id": "split_the_middle",
+        "label_key": "event.loaded_press.choice.split_the_middle.label",
+        "description_key": "event.loaded_press.choice.split_the_middle.description",
+        "label": "Split the Middle",
+        "description": "Rewrite a die to 2-2-3-4-5-5. Cleaner sets, no 6 at all.",
+        "effect_kind": "replace_faces",
+        "faces": [2, 2, 3, 4, 5, 5]
+      }
+    ]
+  },
+  {
+    "id": "black_ledger",
+    "label_key": "event.black_ledger.label",
+    "description_key": "event.black_ledger.description",
+    "label": "Black Ledger",
+    "description": "The cashier will bankroll the cheat, but every cleaner edge has a fee.",
+    "choices": [
+      {
+        "id": "borrowed_polish",
+        "label_key": "event.black_ledger.choice.borrowed_polish.label",
+        "description_key": "event.black_ledger.choice.borrowed_polish.description",
+        "label": "Borrowed Polish",
+        "description": "+1 to one chosen face on any die, but lose 1 gold.",
+        "effect_kind": "shift_face",
+        "delta": 1,
+        "gold_delta": -1
+      },
+      {
+        "id": "borrowed_edge",
+        "label_key": "event.black_ledger.choice.borrowed_edge.label",
+        "description_key": "event.black_ledger.choice.borrowed_edge.description",
+        "label": "Borrowed Edge",
+        "description": "Rewrite one chosen face to 6, but lose 2 gold.",
+        "effect_kind": "set_face",
+        "value": 6,
+        "gold_delta": -2
+      }
+    ]
+  }
+]

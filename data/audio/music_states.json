@@ -1,0 +1,44 @@
+[
+  {
+    "id": "exploration",
+    "label": "Exploration",
+    "volume_db": -12.0,
+    "loop": true,
+    "stream_path": "res://data/audio/generated/music_exploration.wav"
+  },
+  {
+    "id": "combat",
+    "label": "Combat",
+    "volume_db": -15.5,
+    "loop": true,
+    "stream_path": "res://data/audio/generated/music_combat.wav"
+  },
+  {
+    "id": "elite",
+    "label": "Elite Combat",
+    "volume_db": -13.0,
+    "loop": true,
+    "stream_path": "res://data/audio/generated/music_combat.wav"
+  },
+  {
+    "id": "boss",
+    "label": "Boss Combat",
+    "volume_db": -13.5,
+    "loop": true,
+    "stream_path": "res://data/audio/generated/music_boss.wav"
+  },
+  {
+    "id": "victory",
+    "label": "Victory",
+    "volume_db": -12.5,
+    "loop": false,
+    "stream_path": "res://data/audio/generated/music_victory.wav"
+  },
+  {
+    "id": "defeat",
+    "label": "Defeat",
+    "volume_db": -16.0,
+    "loop": false,
+    "stream_path": "res://data/audio/generated/music_defeat.wav"
+  }
+]

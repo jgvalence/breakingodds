@@ -1,0 +1,133 @@
+[
+  {
+    "id": "ui_click",
+    "stream_path": "res://data/audio/generated/sfx_ui_click.wav",
+    "volume_db": -13.0,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.03
+  },
+  {
+    "id": "room_enter",
+    "stream_path": "res://data/audio/generated/sfx_room_enter.wav",
+    "volume_db": -8.0,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.02
+  },
+  {
+    "id": "roll",
+    "stream_path": "res://data/audio/generated/sfx_roll.wav",
+    "volume_db": -11.0,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.07
+  },
+  {
+    "id": "score_lock",
+    "stream_path": "res://data/audio/generated/sfx_score_lock.wav",
+    "volume_db": -9.5,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.02
+  },
+  {
+    "id": "score_bonus",
+    "stream_path": "res://data/audio/generated/sfx_score_bonus.wav",
+    "volume_db": -11.0,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.03
+  },
+  {
+    "id": "score_multiplier",
+    "stream_path": "res://data/audio/generated/sfx_score_multiplier.wav",
+    "volume_db": -11.5,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.02,
+    "music_duck_db": -1.5,
+    "music_duck_duration": 0.14
+  },
+  {
+    "id": "score_jackpot",
+    "stream_path": "res://data/audio/generated/sfx_score_jackpot.wav",
+    "volume_db": -8.5,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.01,
+    "music_duck_db": -3.0,
+    "music_duck_duration": 0.24
+  },
+  {
+    "id": "score_burn",
+    "stream_path": "res://data/audio/generated/sfx_score_burn.wav",
+    "volume_db": -12.0,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.02
+  },
+  {
+    "id": "target_break",
+    "stream_path": "res://data/audio/generated/sfx_target_break.wav",
+    "volume_db": -6.5,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.01,
+    "music_duck_db": -4.0,
+    "music_duck_duration": 0.32
+  },
+  {
+    "id": "round_clear",
+    "stream_path": "res://data/audio/generated/sfx_round_clear.wav",
+    "volume_db": -7.5,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.01,
+    "music_duck_db": -3.0,
+    "music_duck_duration": 0.28
+  },
+  {
+    "id": "bank",
+    "stream_path": "res://data/audio/generated/sfx_bank.wav",
+    "volume_db": -9.5,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.01,
+    "music_duck_db": -1.5,
+    "music_duck_duration": 0.16
+  },
+  {
+    "id": "shop_buy",
+    "stream_path": "res://data/audio/generated/sfx_shop_buy.wav",
+    "volume_db": -11.0,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.02
+  },
+  {
+    "id": "purge",
+    "stream_path": "res://data/audio/generated/sfx_purge.wav",
+    "volume_db": -10.0,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.02
+  },
+  {
+    "id": "event_pick",
+    "stream_path": "res://data/audio/generated/sfx_event_pick.wav",
+    "volume_db": -12.0,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.03
+  },
+  {
+    "id": "event_resolve",
+    "stream_path": "res://data/audio/generated/sfx_event_resolve.wav",
+    "volume_db": -11.0,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.02
+  },
+  {
+    "id": "curse_gain",
+    "stream_path": "res://data/audio/generated/sfx_curse_gain.wav",
+    "volume_db": -9.0,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.02
+  },
+  {
+    "id": "run_lost",
+    "stream_path": "res://data/audio/generated/sfx_run_lost.wav",
+    "volume_db": -7.0,
+    "pitch_scale": 1.0,
+    "pitch_jitter": 0.01,
+    "music_duck_db": -4.0,
+    "music_duck_duration": 0.4
+  }
+]

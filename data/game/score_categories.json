@@ -1,0 +1,68 @@
+[
+  {
+    "id": "three_of_a_kind",
+    "label_key": "category.three_of_a_kind.label",
+    "description_key": "category.three_of_a_kind.description",
+    "label": "3 of a Kind",
+    "description": "Any three matching dice score the full hand total.",
+    "group": "base",
+    "base_chips": 4,
+    "total_chips_multiplier": 0.6,
+    "base_mult": 2
+  },
+  {
+    "id": "four_of_a_kind",
+    "label_key": "category.four_of_a_kind.label",
+    "description_key": "category.four_of_a_kind.description",
+    "label": "4 of a Kind",
+    "description": "Any four matching dice score the full hand total.",
+    "group": "base",
+    "base_chips": 12,
+    "total_chips_multiplier": 0.8,
+    "base_mult": 3
+  },
+  {
+    "id": "full_house",
+    "label_key": "category.full_house.label",
+    "description_key": "category.full_house.description",
+    "label": "Full House",
+    "description": "Three of one number and two of another scores 25.",
+    "group": "base",
+    "base_chips": 8,
+    "total_chips_multiplier": 0.7,
+    "base_mult": 2
+  },
+  {
+    "id": "sequence_of_five",
+    "label_key": "category.sequence_of_five.label",
+    "description_key": "category.sequence_of_five.description",
+    "label": "Sequence of 5",
+    "description": "Five sequential values score 40.",
+    "group": "base",
+    "base_chips": 10,
+    "total_chips_multiplier": 0.75,
+    "base_mult": 3
+  },
+  {
+    "id": "five_of_a_kind",
+    "label_key": "category.five_of_a_kind.label",
+    "description_key": "category.five_of_a_kind.description",
+    "label": "Five of a Kind",
+    "description": "Five matching dice score 50.",
+    "group": "base",
+    "base_chips": 18,
+    "total_chips_multiplier": 0.85,
+    "base_mult": 4
+  },
+  {
+    "id": "chance",
+    "label_key": "category.chance.label",
+    "description_key": "category.chance.description",
+    "label": "Chance",
+    "description": "Score the full hand total.",
+    "group": "base",
+    "base_chips": 0,
+    "total_chips_multiplier": 1.0,
+    "base_mult": 1
+  }
+]

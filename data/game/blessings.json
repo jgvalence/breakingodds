@@ -1,0 +1,74 @@
+[
+  {
+    "id": "smuggler_smile",
+    "label_key": "blessing.smuggler_smile.label",
+    "description_key": "blessing.smuggler_smile.description",
+    "label": "Smuggler Smile",
+    "description": "Once each round, swap one active die with reserve and keep the better rolled value.",
+    "rarity": "uncommon",
+    "effect_kind": "reserve_swap_keep_best_once",
+    "value": 1,
+    "reserve_swap_uses": 1
+  },
+  {
+    "id": "velvet_stamp",
+    "label_key": "blessing.velvet_stamp.label",
+    "description_key": "blessing.velvet_stamp.description",
+    "label": "Velvet Stamp",
+    "description": "Bank with 2 or more unused lines to gain +3 gold.",
+    "rarity": "common",
+    "effect_kind": "bank_unused_bonus_gold",
+    "threshold": 2,
+    "value": 3
+  },
+  {
+    "id": "soft_landing",
+    "label_key": "blessing.soft_landing.label",
+    "description_key": "blessing.soft_landing.description",
+    "label": "Soft Landing",
+    "description": "The first burned category each round grants +1 roll on the next attempt.",
+    "rarity": "uncommon",
+    "effect_kind": "miss_grants_bonus_roll_once",
+    "value": 1
+  },
+  {
+    "id": "family_favor",
+    "label_key": "blessing.family_favor.label",
+    "description_key": "blessing.family_favor.description",
+    "label": "Family Favor",
+    "description": "Full House gains +8 score.",
+    "rarity": "common",
+    "category_bonuses": {
+      "full_house": 8
+    }
+  },
+  {
+    "id": "backroom_current",
+    "label_key": "blessing.backroom_current.label",
+    "description_key": "blessing.backroom_current.description",
+    "label": "Backroom Current",
+    "description": "While reserve remains, Chance scores x1.25.",
+    "rarity": "uncommon",
+    "conditional_rules": [
+      {
+        "when": {
+          "reserve_at_least": 1
+        },
+        "category_multipliers": {
+          "chance": 1.25
+        }
+      }
+    ]
+  },
+  {
+    "id": "parlor_glow",
+    "label_key": "blessing.parlor_glow.label",
+    "description_key": "blessing.parlor_glow.description",
+    "label": "Parlor Glow",
+    "description": "Chance gains +7 score.",
+    "rarity": "common",
+    "category_bonuses": {
+      "chance": 7
+    }
+  }
+]

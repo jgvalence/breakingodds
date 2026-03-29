@@ -1,0 +1,110 @@
+{
+    "dice_count":  5,
+    "active_dice_count":  5,
+    "starting_dice_pool_size":  7,
+    "max_relics":  7,
+    "rolls_per_turn":  3,
+    "starting_gold":  1,
+    "auto_roll_first_throw":  true,
+    "round_target_curve":  [
+                               44,
+                               72,
+                               108,
+                               156,
+                               216,
+                               288
+                           ],
+    "round_target_endless_step":  80,
+    "round_clear_reward_base":  5,
+    "round_clear_reward_round_step":  1,
+    "round_clear_reward_round_step_every":  2,
+    "round_clear_reward_bonus_one_unused":  2,
+    "round_clear_reward_bonus_two_unused":  5,
+    "round_clear_reward_bonus_three_plus_unused":  8,
+    "surplus_vip_target_ratio":  0.25,
+    "surplus_vip_cap":  3,
+    "special_round_first_round":  4,
+    "special_round_interval":  4,
+    "reward_event_cycle_step":  2,
+    "reward_event_choice_count":  3,
+    "event_first_round":  4,
+    "event_round_interval":  4,
+    "house_deal_choice_min":  1,
+    "house_deal_choice_max":  3,
+    "shop_offer_count":  3,
+    "shop_meta_offer_count":  2,
+    "shop_special_offer_count":  3,
+    "shop_relic_offer_count":  3,
+    "shop_face_plus_one_cost":  4,
+    "shop_face_shift_cost":  4,
+    "shop_face_set_cost":  6,
+    "shop_face_set_values":  [
+                                 2,
+                                 3,
+                                 4,
+                                 5,
+                                 6
+                             ],
+    "shop_face_set_choice_count":  3,
+    "shop_purge_standard_cost":  5,
+    "shop_reroll_cost":  2,
+    "shop_reroll_cost_step":  2,
+    "shop_vip_reroll_cost":  1,
+    "shop_vip_meta_refresh_cost":  1,
+    "shop_offer_bonus_max":  2,
+    "shop_reroll_discount_max":  2,
+    "shop_die_rarity_weights":  {
+                                    "common":  12,
+                                    "uncommon":  7,
+                                    "rare":  3,
+                                    "legendary":  1
+                                },
+    "shop_relic_rarity_weights":  {
+                                      "common":  12,
+                                      "uncommon":  7,
+                                      "rare":  3,
+                                      "legendary":  1
+                                  },
+    "reward_event_die_rarity_weights":  {
+                                            "common":  10,
+                                            "uncommon":  6,
+                                            "rare":  2,
+                                            "legendary":  1
+                                        },
+    "reward_event_relic_rarity_weights":  {
+                                              "common":  10,
+                                              "uncommon":  6,
+                                              "rare":  2,
+                                              "legendary":  1
+                                          },
+    "shop_family_weight_bonus_step":  12,
+    "shop_family_weight_bonus_max":  2,
+    "shop_relic_sale_rate":  0.5,
+    "shop_upgrade_offer_bonus_cost":  5,
+    "shop_upgrade_reroll_discount_cost":  4,
+    "shop_unlock_sell_relics_cost":  4,
+    "shop_upgrade_family_die_bias_cost":  4,
+    "shop_upgrade_family_relic_bias_cost":  4,
+    "shop_upgrade_family_upgrade_bias_cost":  4,
+    "shop_family_weights":  {
+                                "buy_die":  40,
+                                "buy_relic":  35,
+                                "upgrade":  25
+                            },
+    "shop_upgrade_weights":  {
+                                 "upgrade_face_shift":  5,
+                                 "upgrade_face_set":  4,
+                                 "remove_standard":  1
+                             },
+    "shop_meta_upgrade_weights":  {
+                                      "upgrade_shop_offer_bonus":  2,
+                                      "upgrade_shop_reroll_discount":  2,
+                                      "unlock_shop_sell_relics":  1,
+                                      "upgrade_shop_family_die_bias":  2,
+                                      "upgrade_shop_family_relic_bias":  2,
+                                      "upgrade_shop_family_upgrade_bias":  2
+                                  },
+    "forced_curse_rooms_enabled":  false,
+    "curse_first_round":  3,
+    "curse_round_interval":  2
+}
