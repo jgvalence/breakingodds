@@ -79,7 +79,7 @@ func can_buy_offer(index: int, gold: int, vip_tokens: int, can_purge_die: bool) 
 	elif gold < price:
 		return false
 	match str(offer.get("kind", "")):
-		"buy_die", "buy_relic", "upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic", "upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight":
+		"buy_die", "buy_relic", "upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic", "upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind":
 			return true
 		"remove_standard":
 			return can_purge_die
@@ -466,12 +466,6 @@ func refresh_localized_strings() -> void:
 			"upgrade_sheet_five_of_a_kind":
 				offer["label"] = Localization.text("shop.upgrade_sheet_five_of_a_kind.label", "Rig the Sheet: Jackpot")
 				offer["description"] = Localization.text("shop.upgrade_sheet_five_of_a_kind.description", "Choose one score line. It becomes another Cinq identiques for future rounds.")
-			"upgrade_sheet_low_chance":
-				offer["label"] = Localization.text("shop.upgrade_sheet_low_chance.label", "Deep Surgery: Low Chance")
-				offer["description"] = Localization.text("shop.upgrade_sheet_low_chance.description", "Choose one score line. It becomes Low Chance for future rounds.")
-			"upgrade_sheet_dirty_straight":
-				offer["label"] = Localization.text("shop.upgrade_sheet_dirty_straight.label", "Deep Surgery: Dirty Straight")
-				offer["description"] = Localization.text("shop.upgrade_sheet_dirty_straight.description", "Choose one score line. It becomes Dirty Straight for future rounds.")
 		offers[index] = offer
 
 func _generate_offers(blueprint: Dictionary, special_dice_catalog: Array, relic_catalog: Array, owned_relic_ids: Array[String], can_offer_purge: bool, shop_state: Dictionary = {}) -> Array:
@@ -934,33 +928,6 @@ func _build_vip_service_candidates(blueprint: Dictionary, shop_state: Dictionary
 			"mult_bonus": int(blueprint.get("shop_upgrade_die_prismatic_mult_bonus", CategoryAliasesClass.multiplier_to_mult_bonus(float(blueprint.get("shop_upgrade_die_prismatic_multiplier", 1.15))))),
 			"sold": false
 		})
-	if sheet_slot_count > 0:
-		candidates.append({
-			"id": _next_offer_id(),
-			"kind": "upgrade_sheet_low_chance",
-			"label": Localization.text("shop.upgrade_sheet_low_chance.label", "Deep Surgery: Low Chance"),
-			"description": Localization.text("shop.upgrade_sheet_low_chance.description", "Choose one score line. It becomes Low Chance for future rounds."),
-			"currency": "vip",
-			"cost": int(blueprint.get("shop_upgrade_sheet_low_chance_cost", 5)),
-			"rarity": "rare",
-			"shop_family": "vip_service",
-			"new_category_id": "low_chance",
-			"new_category_label": Localization.text("category.low_chance.label", "Low Chance"),
-			"sold": false
-		})
-		candidates.append({
-			"id": _next_offer_id(),
-			"kind": "upgrade_sheet_dirty_straight",
-			"label": Localization.text("shop.upgrade_sheet_dirty_straight.label", "Deep Surgery: Dirty Straight"),
-			"description": Localization.text("shop.upgrade_sheet_dirty_straight.description", "Choose one score line. It becomes Dirty Straight for future rounds."),
-			"currency": "vip",
-			"cost": int(blueprint.get("shop_upgrade_sheet_dirty_straight_cost", 6)),
-			"rarity": "legendary",
-			"shop_family": "vip_service",
-			"new_category_id": "dirty_straight",
-			"new_category_label": Localization.text("category.dirty_straight.label", "Dirty Straight"),
-			"sold": false
-		})
 	if not owned_relic_ids.has("house_loaner"):
 		candidates.append({
 			"id": _next_offer_id(),
@@ -993,12 +960,12 @@ func _decorate_offer(offer: Dictionary, section: String, family: String) -> Dict
 	return decorated
 
 func _requires_target_selection(kind: String) -> bool:
-	return kind in ["buy_relic", "remove_standard", "upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic", "upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight"]
+	return kind in ["buy_relic", "remove_standard", "upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic", "upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind"]
 
 func _selection_stage_for_kind(kind: String) -> String:
 	if kind in ["buy_relic", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic"]:
 		return "relic"
-	if kind in ["upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight"]:
+	if kind in ["upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind"]:
 		return "slot"
 	return "die"
 
@@ -1022,7 +989,7 @@ func _build_target_dice(kind: String, pool_dice: Array, active_target: int) -> A
 
 func _build_target_slots(kind: String, sheet_slots: Array) -> Array:
 	var targets: Array = []
-	if kind not in ["upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight"]:
+	if kind not in ["upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind"]:
 		return targets
 	for slot_data in sheet_slots:
 		if slot_data is Dictionary:

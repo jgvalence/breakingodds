@@ -252,6 +252,14 @@ func _build_choice_button(choice_data: Dictionary) -> Control:
 	var enemy_data: Dictionary = choice_data.get("enemy", {})
 	var hp_value: int = int(enemy_data.get("max_hp", 0))
 	var button := Button.new()
+	print("BUILD CHOICE:", {
+	"id": choice_id,
+	"clickable": clickable,
+	"selected": selected,
+	"current": current,
+	"completed": completed,
+	"skipped": skipped
+	})
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size = Vector2(0, 42)
 	button.focus_mode = Control.FOCUS_NONE
@@ -300,11 +308,13 @@ func _build_card_hitbox(room_id: String, hover_target: Control) -> Button:
 	return hitbox
 
 func _on_room_card_pressed(room_id: String) -> void:
+	print("ROOM CLICK:", room_id)
 	if room_id == "":
 		return
 	AppState.call_deferred("enter_route_room", room_id)
 
 func _on_choice_pressed(choice_id: String) -> void:
+	print("CHOICE CLICK:", choice_id)
 	if choice_id == "":
 		return
 	AppState.call_deferred("enter_hub_encounter_choice", choice_id)

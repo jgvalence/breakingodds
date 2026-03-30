@@ -57,12 +57,6 @@ static func score_category(category_id: String, dice: Array[int], category: Dict
 		"full_house":
 			matched = _has_full_house(counts)
 			score_data = _score_with_formula(total, matched, category)
-		"dirty_straight":
-			matched = _has_distinct_values(sorted_dice, 4)
-			score_data = _score_with_formula(total, matched, category)
-		"low_chance":
-			matched = true
-			score_data = _score_with_formula(_score_low_faces(sorted_dice), matched, category)
 		"small_straight":
 			matched = _has_straight(sorted_dice, 4)
 			score_data = _build_manual_score(30, 1, matched)
@@ -97,14 +91,6 @@ static func _score_face(dice: Array[int], face: int) -> int:
 	var total: int = 0
 	for value in dice:
 		if value == face:
-			total += face
-	return total
-
-static func _score_low_faces(dice: Array[int]) -> int:
-	var total: int = 0
-	for value in dice:
-		var face: int = int(value)
-		if face <= 3:
 			total += face
 	return total
 
@@ -156,13 +142,6 @@ static func _has_full_house(counts: Dictionary) -> bool:
 	var values: Array = counts.values()
 	values.sort()
 	return values == [2, 3]
-
-static func _has_distinct_values(dice: Array[int], minimum: int) -> bool:
-	var uniques: Array[int] = []
-	for value in dice:
-		if not uniques.has(value):
-			uniques.append(value)
-	return uniques.size() >= minimum
 
 static func _has_straight(dice: Array[int], target_length: int) -> bool:
 	var uniques: Array[int] = []

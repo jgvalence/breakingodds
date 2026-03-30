@@ -897,7 +897,7 @@ func _offer_prefix(kind: String) -> String:
 			prefix_key = "ui.shop.offer_prefix.relic"
 		"remove_standard":
 			prefix_key = "ui.shop.offer_prefix.purge"
-		"upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic", "upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight", "grant_temp_relic_house_loaner":
+		"upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic", "upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "grant_temp_relic_house_loaner":
 			prefix_key = "ui.shop.offer_prefix.upgrade"
 	return Localization.text(prefix_key, "Offer")
 
@@ -917,7 +917,7 @@ func _offer_variant(kind: String, sold: bool, can_buy: bool) -> String:
 			return "table"
 		"upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias":
 			return "default"
-		"upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight":
+		"upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind":
 			return "table"
 		"grant_temp_relic_house_loaner":
 			return "gold"
@@ -946,7 +946,7 @@ func _offer_glyph(kind: String) -> String:
 			return "die"
 		"upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias":
 			return "shop"
-		"upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight":
+		"upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind":
 			return "shop"
 		"remove_standard":
 			return "purge"
@@ -969,7 +969,7 @@ func _offer_color(kind: String) -> Color:
 			return DesignSystem.get_color("accent_gold", Color("#FBBF24"))
 		"upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias":
 			return DesignSystem.get_color("accent_soft", Color("#A78BFA"))
-		"upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight":
+		"upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind":
 			return DesignSystem.get_color("accent_gold", Color("#FBBF24"))
 		"grant_temp_relic_house_loaner":
 			return DesignSystem.get_color("accent_gold", Color("#FBBF24"))
@@ -1162,10 +1162,6 @@ func _offer_meta_line(offer: Dictionary) -> String:
 			return Localization.text("category.sequence_of_five.label", "Suite de 5")
 		if str(offer.get("kind", "")) == "upgrade_sheet_five_of_a_kind":
 			return Localization.text("category.five_of_a_kind.label", "Cinq identiques")
-		if str(offer.get("kind", "")) == "upgrade_sheet_low_chance":
-			return Localization.text("category.low_chance.label", "Chance basse")
-		if str(offer.get("kind", "")) == "upgrade_sheet_dirty_straight":
-			return Localization.text("category.dirty_straight.label", "Suite sale")
 		if str(offer.get("kind", "")) == "grant_temp_relic_house_loaner":
 			return "2 manches"
 		return ""

@@ -887,7 +887,7 @@ func buy_shop_offer(index: int) -> Dictionary:
 	var offer_preview: Dictionary = _shop.get_offers()[index]
 	var currency: String = str(offer_preview.get("currency", "gold"))
 	var preview_kind: String = str(offer_preview.get("kind", ""))
-	if (preview_kind == "buy_relic" and is_relic_rack_full()) or preview_kind in ["remove_standard", "upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic", "upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight"]:
+	if (preview_kind == "buy_relic" and is_relic_rack_full()) or preview_kind in ["remove_standard", "upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic", "upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind"]:
 		var pending_offer: Dictionary = _shop.begin_target_selection(index, gold, vip_tokens, _bag.can_purge_die(get_active_dice_target_count()))
 		if pending_offer.is_empty():
 			return {}
@@ -1628,9 +1628,24 @@ func get_hub_encounter_choices(target_round_number: int) -> Array:
 	var choices: Array = []
 	var round_key: String = str(target_round_number)
 	var selected_choice_id: String = str(selected_encounter_choices.get(round_key, ""))
-	var row_is_active: bool = _route.get_current_room_kind() == "hub" and target_round_number == round_number + 1 and _route.has_available_room_kind("next_round")
+	var row_is_active: bool = (
+	_route.get_current_room_kind() == "hub"
+	and (
+		(target_round_number == round_number and _route.has_available_room_kind("round"))
+		or (target_round_number == round_number + 1 and _route.has_available_room_kind("next_round"))
+	)
+)
 	var row_is_completed: bool = target_round_number < round_number
 	var row_is_current: bool = _route.get_current_room_kind() == "round" and target_round_number == round_number
+
+	print("HUB CHOICES:", {
+		"target_round_number": target_round_number,
+		"round_number": round_number,
+		"current_room_kind": _route.get_current_room_kind(),
+		"has_next_round": _route.has_available_room_kind("next_round"),
+		"row_is_active": row_is_active
+	})
+
 	for choice_data in encounter_choice_rows.get(round_key, []):
 		if not (choice_data is Dictionary):
 			continue
@@ -1677,20 +1692,42 @@ func enter_route_room(room_id: String) -> Dictionary:
 func enter_hub_encounter_choice(choice_id: String) -> Dictionary:
 	if choice_id == "":
 		return {}
-	if status != "active" or _route.get_current_room_kind() != "hub" or not _route.has_available_room_kind("next_round"):
+	if status != "active" or _route.get_current_room_kind() != "hub":
 		return {}
-	var target_round_number: int = round_number + 1
-	var selected_choice: Dictionary = _select_encounter_choice_for_round(target_round_number, choice_id)
-	if selected_choice.is_empty():
-		return {}
-	begin_next_round(str(selected_choice.get("choice_id", "")))
-	var entered_round: Dictionary = _route.enter_available_room_kind("round")
-	if entered_round.is_empty():
-		return {}
-	entered_round["choice_id"] = str(selected_choice.get("choice_id", ""))
-	entered_round["encounter_id"] = str(selected_choice.get("encounter_id", ""))
-	return entered_round
 
+	var current_round_prefix := "round_%d_" % round_number
+	if choice_id.begins_with(current_round_prefix) and _route.has_available_room_kind("round"):
+		var selected_choice: Dictionary = _select_encounter_choice_for_round(round_number, choice_id)
+		if selected_choice.is_empty():
+			return {}
+
+		_set_current_enemy_for_round(round_number)
+
+		var entered_round: Dictionary = _route.enter_available_room_kind("round")
+		if entered_round.is_empty():
+			return {}
+
+		entered_round["choice_id"] = str(selected_choice.get("choice_id", ""))
+		entered_round["encounter_id"] = str(selected_choice.get("encounter_id", ""))
+		return entered_round
+
+	if _route.has_available_room_kind("next_round"):
+		var target_round_number: int = round_number + 1
+		var selected_choice: Dictionary = _select_encounter_choice_for_round(target_round_number, choice_id)
+		if selected_choice.is_empty():
+			return {}
+
+		begin_next_round(str(selected_choice.get("choice_id", "")))
+
+		var entered_round: Dictionary = _route.enter_available_room_kind("round")
+		if entered_round.is_empty():
+			return {}
+
+		entered_round["choice_id"] = str(selected_choice.get("choice_id", ""))
+		entered_round["encounter_id"] = str(selected_choice.get("encounter_id", ""))
+		return entered_round
+
+	return {}
 func complete_current_room() -> Dictionary:
 	return _route.complete_current_room()
 

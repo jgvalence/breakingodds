@@ -47,8 +47,6 @@
     "shop_upgrade_sheet_full_house_cost":  18,
     "shop_upgrade_sheet_sequence_of_five_cost":  20,
     "shop_upgrade_sheet_five_of_a_kind_cost":  24,
-    "shop_upgrade_sheet_low_chance_cost":  5,
-    "shop_upgrade_sheet_dirty_straight_cost":  6,
     "shop_grant_temp_relic_house_loaner_cost":  4,
     "shop_face_set_values":  [
                                  2,
