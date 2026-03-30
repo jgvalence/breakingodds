@@ -67,6 +67,69 @@ static func normalize_category_multipliers(category_multipliers: Dictionary) -> 
 		normalized.erase(LEGACY_CATEGORY_ID)
 	return normalized
 
+static func multiplier_to_mult_bonus(multiplier: float) -> int:
+	if absf(multiplier - 1.0) <= 0.001:
+		return 0
+	var magnitude: int = int(ceili(absf(multiplier - 1.0) * 4.0))
+	return magnitude if multiplier > 1.0 else -magnitude
+
+static func _merge_int_dictionaries(base_map: Dictionary, extra_map: Dictionary) -> Dictionary:
+	var merged: Dictionary = base_map.duplicate(true)
+	for key in extra_map.keys():
+		merged[key] = int(merged.get(key, 0)) + int(extra_map.get(key, 0))
+	return merged
+
+static func _convert_multiplier_map_to_mult_bonus_map(multiplier_map: Dictionary) -> Dictionary:
+	var converted: Dictionary = {}
+	for key in multiplier_map.keys():
+		var mult_bonus: int = multiplier_to_mult_bonus(float(multiplier_map.get(key, 1.0)))
+		if mult_bonus != 0:
+			converted[key] = mult_bonus
+	return converted
+
+static func _normalize_multiplier_bonus_fields(record: Dictionary) -> Dictionary:
+	var normalized: Dictionary = record.duplicate(true)
+	if normalized.has("multiplier"):
+		normalized["mult_bonus"] = int(normalized.get("mult_bonus", 0)) + multiplier_to_mult_bonus(float(normalized.get("multiplier", 1.0)))
+		normalized.erase("multiplier")
+	if normalized.has("matched_multiplier"):
+		normalized["matched_mult_bonus"] = int(normalized.get("matched_mult_bonus", 0)) + multiplier_to_mult_bonus(float(normalized.get("matched_multiplier", 1.0)))
+		normalized.erase("matched_multiplier")
+	if normalized.has("after_target_multiplier"):
+		normalized["after_target_mult_bonus"] = int(normalized.get("after_target_mult_bonus", 0)) + multiplier_to_mult_bonus(float(normalized.get("after_target_multiplier", 1.0)))
+		normalized.erase("after_target_multiplier")
+	if normalized.has("previous_score_multiplier"):
+		normalized["previous_score_mult_bonus"] = int(normalized.get("previous_score_mult_bonus", 0)) + multiplier_to_mult_bonus(float(normalized.get("previous_score_multiplier", 1.0)))
+		normalized.erase("previous_score_multiplier")
+	if normalized.has("active_even_multiplier_per_die"):
+		normalized["active_even_mult_per_die"] = int(normalized.get("active_even_mult_per_die", 0)) + multiplier_to_mult_bonus(float(normalized.get("active_even_multiplier_per_die", 1.0)))
+		normalized.erase("active_even_multiplier_per_die")
+	if normalized.has("active_odd_multiplier_per_die"):
+		normalized["active_odd_mult_per_die"] = int(normalized.get("active_odd_mult_per_die", 0)) + multiplier_to_mult_bonus(float(normalized.get("active_odd_multiplier_per_die", 1.0)))
+		normalized.erase("active_odd_multiplier_per_die")
+	if normalized.has("matched_multiplier_per_play"):
+		normalized["matched_mult_bonus_per_play"] = int(normalized.get("matched_mult_bonus_per_play", 0)) + multiplier_to_mult_bonus(float(normalized.get("matched_multiplier_per_play", 1.0)))
+		normalized.erase("matched_multiplier_per_play")
+	if normalized.has("category_play_multipliers_per_play"):
+		normalized["category_play_mult_bonus_per_play"] = _merge_int_dictionaries(
+			normalized.get("category_play_mult_bonus_per_play", {}),
+			_convert_multiplier_map_to_mult_bonus_map(normalize_category_multipliers(normalized.get("category_play_multipliers_per_play", {})))
+		)
+		normalized.erase("category_play_multipliers_per_play")
+	if normalized.has("active_face_multiplier_per_occurrence"):
+		normalized["active_face_mult_per_occurrence"] = _merge_int_dictionaries(
+			normalized.get("active_face_mult_per_occurrence", {}),
+			_convert_multiplier_map_to_mult_bonus_map(normalized.get("active_face_multiplier_per_occurrence", {}))
+		)
+		normalized.erase("active_face_multiplier_per_occurrence")
+	if normalized.has("category_multipliers"):
+		normalized["category_mult_bonuses"] = _merge_int_dictionaries(
+			normalize_category_mult_bonuses(normalized.get("category_mult_bonuses", {})),
+			_convert_multiplier_map_to_mult_bonus_map(normalize_category_multipliers(normalized.get("category_multipliers", {})))
+		)
+		normalized.erase("category_multipliers")
+	return normalized
+
 static func normalize_unlock_condition(condition):
 	if condition is Dictionary:
 		var normalized_condition: Dictionary = condition.duplicate(true)
@@ -86,25 +149,21 @@ static func normalize_unlock_condition(condition):
 	return condition
 
 static func normalize_scoring_definition(record: Dictionary) -> Dictionary:
-	var normalized: Dictionary = record.duplicate(true)
+	var normalized: Dictionary = _normalize_multiplier_bonus_fields(record)
 	if normalized.has("category_bonuses"):
 		normalized["category_bonuses"] = normalize_category_bonuses(normalized.get("category_bonuses", {}))
 	if normalized.has("category_mult_bonuses"):
 		normalized["category_mult_bonuses"] = normalize_category_mult_bonuses(normalized.get("category_mult_bonuses", {}))
-	if normalized.has("category_multipliers"):
-		normalized["category_multipliers"] = normalize_category_multipliers(normalized.get("category_multipliers", {}))
 	if normalized.has("conditional_rules"):
 		var normalized_rules: Array = []
 		for rule_entry in normalized.get("conditional_rules", []):
 			if rule_entry is not Dictionary:
 				continue
-			var normalized_rule: Dictionary = rule_entry.duplicate(true)
+			var normalized_rule: Dictionary = _normalize_multiplier_bonus_fields(rule_entry)
 			if normalized_rule.has("category_bonuses"):
 				normalized_rule["category_bonuses"] = normalize_category_bonuses(normalized_rule.get("category_bonuses", {}))
 			if normalized_rule.has("category_mult_bonuses"):
 				normalized_rule["category_mult_bonuses"] = normalize_category_mult_bonuses(normalized_rule.get("category_mult_bonuses", {}))
-			if normalized_rule.has("category_multipliers"):
-				normalized_rule["category_multipliers"] = normalize_category_multipliers(normalized_rule.get("category_multipliers", {}))
 			normalized_rules.append(normalized_rule)
 		normalized["conditional_rules"] = normalized_rules
 	if normalized.has("unlock"):

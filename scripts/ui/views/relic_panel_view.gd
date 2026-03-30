@@ -50,6 +50,7 @@ func _rebuild_cards(relics: Array, compact: bool) -> void:
 			continue
 		var relic_id: String = str(relic.get("id", ""))
 		var card: Control = _build_card(
+			relic_id,
 			str(relic.get("label", Localization.text("common.relic", "Relic"))),
 			str(relic.get("description", "")),
 			compact
@@ -58,7 +59,7 @@ func _rebuild_cards(relics: Array, compact: bool) -> void:
 		if relic_id != "":
 			_relic_cards[relic_id] = card
 
-func _build_card(title_text: String, body_text: String, compact: bool) -> Control:
+func _build_card(relic_id: String, title_text: String, body_text: String, compact: bool) -> Control:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	panel.custom_minimum_size = Vector2(52, 52) if compact else Vector2(58, 58)
@@ -78,6 +79,7 @@ func _build_card(title_text: String, body_text: String, compact: bool) -> Contro
 
 	var glyph := GlyphWidgetClass.new()
 	glyph.glyph_kind = "relic"
+	glyph.relic_art_key = relic_id
 	glyph.custom_minimum_size = icon_layer.custom_minimum_size
 	glyph.size = icon_layer.custom_minimum_size
 	glyph.accent_color = DesignSystem.get_color("accent_gold", Color("#FBBF24"))
@@ -115,24 +117,11 @@ func _play_source_feedback(snapshot: Dictionary) -> void:
 	if resolution_signature == "" or resolution_signature == "{}" or resolution_signature == _last_resolution_signature:
 		_last_resolution_signature = resolution_signature
 		return
-	var highlighted_ids: Array[String] = []
-	for source in resolution.get("chip_sources", resolution.get("bonus_sources", [])):
-		if source is Dictionary and str(source.get("source_type", "")) == "relic":
-			highlighted_ids.append(str(source.get("id", "")))
-	for source in resolution.get("mult_sources", []):
-		if source is Dictionary and str(source.get("source_type", "")) == "relic":
-			var mult_source_id: String = str(source.get("id", ""))
-			if not highlighted_ids.has(mult_source_id):
-				highlighted_ids.append(mult_source_id)
-	for source in resolution.get("xmult_sources", resolution.get("multiplier_sources", [])):
-		if source is Dictionary and str(source.get("source_type", "")) == "relic":
-			var source_id: String = str(source.get("id", ""))
-			if not highlighted_ids.has(source_id):
-				highlighted_ids.append(source_id)
-	for relic_id in highlighted_ids:
-		if not _relic_cards.has(relic_id):
-			continue
-		var panel: Control = _relic_cards[relic_id]
-		DesignSystem.play_flash(panel, Color(1.0, 0.93, 0.62, 1.0), 0.26)
-		DesignSystem.play_pulse(panel, 1.05, 0.24)
 	_last_resolution_signature = resolution_signature
+
+func highlight_relic(relic_id: String) -> void:
+	if relic_id == "" or not _relic_cards.has(relic_id):
+		return
+	var panel: Control = _relic_cards[relic_id]
+	DesignSystem.play_flash(panel, Color(1.0, 0.93, 0.62, 1.0), 0.26)
+	DesignSystem.play_pulse(panel, 1.05, 0.24)

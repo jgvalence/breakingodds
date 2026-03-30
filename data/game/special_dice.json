@@ -52,7 +52,7 @@
     "label_key": "special_die.sequence_die.label",
     "description_key": "special_die.sequence_die.description",
     "label": "Sequence Die",
-    "description": "Faces 2-3-4-4-5-6. +1 score while active. Extra x1.35 on Sequence of 5.",
+    "description": "Faces 2-3-4-4-5-6. +1 score while active. Extra +2 Mult on Sequence of 5.",
     "cost": 8,
     "faces": [2, 3, 4, 4, 5, 6],
     "flat_bonus": 1,
@@ -80,7 +80,7 @@
     "label_key": "special_die.last_call_die.label",
     "description_key": "special_die.last_call_die.description",
     "label": "Last Call Die",
-    "description": "Faces 1-2-4-6-6-6. With no rolls left, matched scores gain x1.60 and Chance gains +4.",
+    "description": "Faces 1-2-4-6-6-6. With no rolls left, matched scores gain +3 Mult and Chance gains +4.",
     "cost": 9,
     "unlock": {
       "type": "stat_at_least",
@@ -106,7 +106,7 @@
     "label_key": "special_die.glitch_die.label",
     "description_key": "special_die.glitch_die.description",
     "label": "Glitch Die",
-    "description": "Faces 1-2-4-4-6-6. If the scored hand shows at least two 4s, matched categories score x1.20.",
+    "description": "Faces 1-2-4-4-6-6. If the scored hand shows at least two 4s, matched categories score +1 Mult.",
     "cost": 10,
     "rarity": "rare",
     "unlock": {
@@ -142,11 +142,25 @@
     "tags": ["parity", "power"]
   },
   {
+    "id": "ragpicker_die",
+    "label_key": "special_die.ragpicker_die.label",
+    "description_key": "special_die.ragpicker_die.description",
+    "label": "Ragpicker Die",
+    "description": "Faces 1-1-2-2-3-4. +2 score for each 1 and +1 for each 2 in the scored hand while active.",
+    "cost": 7,
+    "faces": [1, 1, 2, 2, 3, 4],
+    "active_face_bonus_per_occurrence": {
+      "1": 2,
+      "2": 1
+    },
+    "tags": ["low", "count"]
+  },
+  {
     "id": "anchor_die",
     "label_key": "special_die.anchor_die.label",
     "description_key": "special_die.anchor_die.description",
     "label": "Anchor Die",
-    "description": "Faces 2-2-2-4-6-6. If 2 or more dice are held, 3 of a Kind gains +5 and Full House scores x1.50.",
+    "description": "Faces 2-2-2-4-6-6. If 2 or more dice are held, 3 of a Kind gains +5 and Full House scores +2 Mult.",
     "cost": 8,
     "faces": [2, 2, 2, 4, 6, 6],
     "conditional_rules": [
@@ -165,11 +179,33 @@
     "tags": ["hold", "set"]
   },
   {
+    "id": "undercard_die",
+    "label_key": "special_die.undercard_die.label",
+    "description_key": "special_die.undercard_die.description",
+    "label": "Undercard Die",
+    "description": "Faces 1-2-2-3-3-4. If the scored hand shows at least one 1, one 2, and one 3, matched hands gain +2 Mult.",
+    "cost": 9,
+    "faces": [1, 2, 2, 3, 3, 4],
+    "conditional_rules": [
+      {
+        "when": {
+          "active_face_count_at_least": {
+            "1": 1,
+            "2": 1,
+            "3": 1
+          }
+        },
+        "matched_mult_bonus": 2
+      }
+    ],
+    "tags": ["low", "mult"]
+  },
+  {
     "id": "backroom_die",
     "label_key": "special_die.backroom_die.label",
     "description_key": "special_die.backroom_die.description",
     "label": "Backroom Die",
-    "description": "Faces 1-3-4-5-6-6. x1.15 on matched scores while at least one die stays in reserve.",
+    "description": "Faces 1-3-4-5-6-6. +1 Mult on matched scores while at least one die stays in reserve.",
     "cost": 7,
     "faces": [1, 3, 4, 5, 6, 6],
     "conditional_rules": [
@@ -187,7 +223,7 @@
     "label_key": "special_die.cold_read_die.label",
     "description_key": "special_die.cold_read_die.description",
     "label": "Cold Read Die",
-    "description": "Faces 1-3-4-5-6-6. From attempt 2 onward, matched scores gain x1.35 and Chance gains +3.",
+    "description": "Faces 1-3-4-5-6-6. From attempt 2 onward, matched scores gain +2 Mult and Chance gains +3.",
     "cost": 8,
     "faces": [1, 3, 4, 5, 6, 6],
     "conditional_rules": [
@@ -208,7 +244,7 @@
     "label_key": "special_die.smuggler_die.label",
     "description_key": "special_die.smuggler_die.description",
     "label": "Smuggler Die",
-    "description": "Faces 1-3-4-5-6-6. While reserve remains, matched scores gain x1.12 and Chance gains +3.",
+    "description": "Faces 1-3-4-5-6-6. While reserve remains, matched scores gain +1 Mult and Chance gains +3.",
     "cost": 8,
     "unlock": {
       "type": "stat_at_least",
@@ -260,7 +296,7 @@
     "label_key": "special_die.choir_die.label",
     "description_key": "special_die.choir_die.description",
     "label": "Choir Die",
-    "description": "Faces 3-5-5-6-6-6. If the scored hand contains at least 2 sixes, 4 of a Kind scores x1.75 and Five of a Kind x2.00.",
+    "description": "Faces 3-5-5-6-6-6. If the scored hand contains at least 2 sixes, 4 of a Kind scores +3 Mult and Five of a Kind +4 Mult.",
     "cost": 10,
     "unlock": {
       "type": "stat_at_least",
@@ -288,7 +324,7 @@
     "label_key": "special_die.stitched_die.label",
     "description_key": "special_die.stitched_die.description",
     "label": "Stitched Die",
-    "description": "Faces 1-2-3-5-6-6. If any die in the pool is modified, Full House gains +4 score and matched scores gain x1.10.",
+    "description": "Faces 1-2-3-5-6-6. If any die in the pool is modified, Full House gains +4 score and matched scores gain +1 Mult.",
     "cost": 9,
     "unlock": {
       "type": "stat_at_least",
@@ -314,7 +350,7 @@
     "label_key": "special_die.empty_chamber_die.label",
     "description_key": "special_die.empty_chamber_die.description",
     "label": "Empty Chamber Die",
-    "description": "Faces 1-1-4-5-6-6. Once reserve is empty, matched scores gain x1.25 and Chance gains +5.",
+    "description": "Faces 1-1-4-5-6-6. Once reserve is empty, matched scores gain +1 Mult and Chance gains +5.",
     "cost": 9,
     "unlock": {
       "type": "stat_at_least",
@@ -340,7 +376,7 @@
     "label_key": "special_die.parlor_die.label",
     "description_key": "special_die.parlor_die.description",
     "label": "Parlor Die",
-    "description": "Faces 2-2-3-4-4-5. x1.35 on Full House and x1.20 on Sequence of 5 while active.",
+    "description": "Faces 2-2-3-4-4-5. +2 Mult on Full House and +1 Mult on Sequence of 5 while active.",
     "cost": 8,
     "faces": [2, 2, 3, 4, 4, 5],
     "category_multipliers": {
@@ -354,7 +390,7 @@
     "label_key": "special_die.vault_die.label",
     "description_key": "special_die.vault_die.description",
     "label": "Vault Die",
-    "description": "Faces 1-2-2-6-6-6. x1.40 on 4 of a Kind and x1.25 on Five of a Kind while active.",
+    "description": "Faces 1-2-2-6-6-6. +2 Mult on 4 of a Kind and +1 Mult on Five of a Kind while active.",
     "cost": 10,
     "unlock": {
       "type": "stat_at_least",
@@ -373,7 +409,7 @@
     "label_key": "special_die.thin_wire_die.label",
     "description_key": "special_die.thin_wire_die.description",
     "label": "Thin Wire Die",
-    "description": "Faces 1-1-3-5-6-6. x1.35 on matched scores once the reserve is gone entirely.",
+    "description": "Faces 1-1-3-5-6-6. +2 Mult on matched scores once the reserve is gone entirely.",
     "cost": 9,
     "faces": [1, 1, 3, 5, 6, 6],
     "conditional_rules": [
@@ -444,5 +480,209 @@
       }
     ],
     "tags": ["mutation", "mult"]
+  },
+  {
+    "id": "ledger_die",
+    "label_key": "special_die.ledger_die.label",
+    "description_key": "special_die.ledger_die.description",
+    "label": "Ledger Die",
+    "description": "Faces 2-3-3-4-5-6. 3 of a Kind gains +4 chips each time it has already been played this run while active.",
+    "cost": 9,
+    "rarity": "rare",
+    "faces": [2, 3, 3, 4, 5, 6],
+    "category_play_bonus_per_play": {
+      "three_of_a_kind": 4
+    },
+    "tags": ["loop", "triplet", "chips"]
+  },
+  {
+    "id": "echo_die",
+    "label_key": "special_die.echo_die.label",
+    "description_key": "special_die.echo_die.description",
+    "label": "Echo Die",
+    "description": "Faces 1-3-4-4-5-6. Matched scores gain chips equal to 25% of the previous scored line's chips while active.",
+    "cost": 10,
+    "rarity": "rare",
+    "faces": [1, 3, 4, 4, 5, 6],
+    "previous_score_chip_percent": 0.25,
+    "tags": ["echo", "loop", "carry"]
+  },
+  {
+    "id": "afterhours_die",
+    "label_key": "special_die.afterhours_die.label",
+    "description_key": "special_die.afterhours_die.description",
+    "label": "Afterhours Die",
+    "description": "Faces 2-3-5-5-6-6. Once the round target is already broken, matched hands gain +1 Mult while active.",
+    "cost": 9,
+    "rarity": "rare",
+    "faces": [2, 3, 5, 5, 6, 6],
+    "after_target_mult_bonus": 1,
+    "tags": ["surplus", "late", "mult"]
+  },
+  {
+    "id": "relay_die",
+    "label_key": "special_die.relay_die.label",
+    "description_key": "special_die.relay_die.description",
+    "label": "Relay Die",
+    "description": "Faces 1-2-3-5-5-6. After scoring Chance, 3 of a Kind and 4 of a Kind gain +2 Mult while active.",
+    "cost": 10,
+    "rarity": "rare",
+    "faces": [1, 2, 3, 5, 5, 6],
+    "conditional_rules": [
+      {
+        "when": {
+          "previous_score_category_is": "chance"
+        },
+        "category_mult_bonuses": {
+          "three_of_a_kind": 2,
+          "four_of_a_kind": 2
+        }
+      }
+    ],
+    "tags": ["relay", "combo", "mult"]
+  },
+  {
+    "id": "odd_mirror_die",
+    "label_key": "special_die.odd_mirror_die.label",
+    "description_key": "special_die.odd_mirror_die.description",
+    "label": "Odd Mirror Die",
+    "description": "Faces 1-3-3-5-5-6. Each odd die in the scored hand gives +1 Mult while active.",
+    "cost": 11,
+    "rarity": "rare",
+    "faces": [1, 3, 3, 5, 5, 6],
+    "active_odd_multiplier_per_die": 1.06,
+    "tags": ["odd", "xmult", "parity"]
+  },
+  {
+    "id": "carryover_die",
+    "label_key": "special_die.carryover_die.label",
+    "description_key": "special_die.carryover_die.description",
+    "label": "Carryover Die",
+    "description": "Faces 2-3-4-5-6-6. If a score was already locked this round, the next matched hand scores +1 Mult while active.",
+    "cost": 11,
+    "rarity": "rare",
+    "faces": [2, 3, 4, 5, 6, 6],
+    "previous_score_multiplier": 1.12,
+    "tags": ["echo", "xmult", "combo"]
+  },
+  {
+    "id": "afterglow_die",
+    "label_key": "special_die.afterglow_die.label",
+    "description_key": "special_die.afterglow_die.description",
+    "label": "Afterglow Die",
+    "description": "Faces 1-2-4-5-6-6. Once the target is already broken, matched hands score +1 Mult while active.",
+    "cost": 12,
+    "rarity": "legendary",
+    "faces": [1, 2, 4, 5, 6, 6],
+    "after_target_multiplier": 1.15,
+    "tags": ["surplus", "xmult", "late"]
+  },
+  {
+    "id": "trip_stack_die",
+    "label_key": "special_die.trip_stack_die.label",
+    "description_key": "special_die.trip_stack_die.description",
+    "label": "Trip Stack Die",
+    "description": "Faces 3-3-3-4-5-6. 3 of a Kind gains +1 Mult per previous play this run while active.",
+    "cost": 12,
+    "rarity": "legendary",
+    "faces": [3, 3, 3, 4, 5, 6],
+    "category_play_multipliers_per_play": {
+      "three_of_a_kind": 1.08
+    },
+    "tags": ["loop", "triplet", "xmult"]
+  },
+  {
+    "id": "shard_mirror_die",
+    "label_key": "special_die.shard_mirror_die.label",
+    "description_key": "special_die.shard_mirror_die.description",
+    "label": "Shard Mirror Die",
+    "description": "Faces 1-3-3-4-5-6. Sources tied to 3s replay once while active.",
+    "cost": 11,
+    "rarity": "rare",
+    "faces": [1, 3, 3, 4, 5, 6],
+    "retrigger_rules": [
+      {
+        "source_group": "both",
+        "match": "face_tag",
+        "faces": [3],
+        "times": 1
+      }
+    ],
+    "tags": ["retrigger", "triplet", "mirror"]
+  },
+  {
+    "id": "receipt_die",
+    "label_key": "special_die.receipt_die.label",
+    "description_key": "special_die.receipt_die.description",
+    "label": "Receipt Die",
+    "description": "Faces 2-3-4-5-5-6. The first chip source of each score replays once while active.",
+    "cost": 10,
+    "rarity": "rare",
+    "faces": [2, 3, 4, 5, 5, 6],
+    "retrigger_rules": [
+      {
+        "source_group": "chips",
+        "match": "first_source",
+        "times": 1
+      }
+    ],
+    "tags": ["retrigger", "chips", "tempo"]
+  },
+  {
+    "id": "odd_echo_die",
+    "label_key": "special_die.odd_echo_die.label",
+    "description_key": "special_die.odd_echo_die.description",
+    "label": "Odd Echo Die",
+    "description": "Faces 1-3-5-5-6-6. Odd-die Mult sources replay once while active.",
+    "cost": 11,
+    "rarity": "rare",
+    "faces": [1, 3, 5, 5, 6, 6],
+    "retrigger_rules": [
+      {
+        "source_group": "mult",
+        "match": "parity_tag",
+        "parity": "odd",
+        "times": 1
+      }
+    ],
+    "tags": ["retrigger", "odd", "mult"]
+  },
+  {
+    "id": "battery_die",
+    "label_key": "special_die.battery_die.label",
+    "description_key": "special_die.battery_die.description",
+    "label": "Battery Die",
+    "description": "Faces 2-3-4-5-6-6. 1 charge each round. The first chip source replays once while active.",
+    "cost": 12,
+    "rarity": "legendary",
+    "faces": [2, 3, 4, 5, 6, 6],
+    "retrigger_charges_per_round": 1,
+    "retrigger_rules": [
+      {
+        "source_group": "chips",
+        "match": "first_source",
+        "times": 1
+      }
+    ],
+    "tags": ["retrigger", "charge", "chips"]
+  },
+  {
+    "id": "backspin_die",
+    "label_key": "special_die.backspin_die.label",
+    "description_key": "special_die.backspin_die.description",
+    "label": "Backspin Die",
+    "description": "Faces 1-3-4-5-6-6. 1 charge each round. After-target Mult sources replay once while active.",
+    "cost": 11,
+    "rarity": "rare",
+    "faces": [1, 3, 4, 5, 6, 6],
+    "retrigger_charges_per_round": 1,
+    "retrigger_rules": [
+      {
+        "source_group": "mult",
+        "match": "after_target_tag",
+        "times": 1
+      }
+    ],
+    "tags": ["retrigger", "charge", "surplus", "mult"]
   }
 ]

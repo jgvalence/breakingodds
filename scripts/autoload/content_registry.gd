@@ -179,7 +179,7 @@ func get_special_round_rule(rule_id: String) -> Dictionary:
 	return _localize_record(_special_round_rule_lookup[rule_id])
 
 func get_encounters() -> Array:
-	return _encounters.duplicate(true)
+	return _localize_array(_encounters)
 
 func get_music_states() -> Array:
 	return _music_states.duplicate(true)

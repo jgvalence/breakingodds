@@ -28,8 +28,8 @@
     "label": "Full House",
     "description": "Three of one number and two of another scores 25.",
     "group": "base",
-    "base_chips": 8,
-    "total_chips_multiplier": 0.7,
+    "base_chips": 24,
+    "total_chips_multiplier": 0.0,
     "base_mult": 2
   },
   {
@@ -39,8 +39,8 @@
     "label": "Sequence of 5",
     "description": "Five sequential values score 40.",
     "group": "base",
-    "base_chips": 10,
-    "total_chips_multiplier": 0.75,
+    "base_chips": 24,
+    "total_chips_multiplier": 0.0,
     "base_mult": 3
   },
   {
@@ -50,8 +50,8 @@
     "label": "Five of a Kind",
     "description": "Five matching dice score 50.",
     "group": "base",
-    "base_chips": 18,
-    "total_chips_multiplier": 0.85,
+    "base_chips": 34,
+    "total_chips_multiplier": 0.0,
     "base_mult": 4
   },
   {
@@ -64,5 +64,27 @@
     "base_chips": 0,
     "total_chips_multiplier": 1.0,
     "base_mult": 1
+  },
+  {
+    "id": "low_chance",
+    "label_key": "category.low_chance.label",
+    "description_key": "category.low_chance.description",
+    "label": "Low Chance",
+    "description": "Only 1s, 2s, and 3s count toward the score.",
+    "group": "premium",
+    "base_chips": 10,
+    "total_chips_multiplier": 1.6,
+    "base_mult": 2
+  },
+  {
+    "id": "dirty_straight",
+    "label_key": "category.dirty_straight.label",
+    "description_key": "category.dirty_straight.description",
+    "label": "Dirty Straight",
+    "description": "Any hand with at least four distinct values scores.",
+    "group": "premium",
+    "base_chips": 18,
+    "total_chips_multiplier": 0.35,
+    "base_mult": 3
   }
 ]

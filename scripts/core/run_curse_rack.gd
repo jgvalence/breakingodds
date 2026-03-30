@@ -144,29 +144,15 @@ func get_score_mult_bonus(category_id: String, matched: bool, context: Dictionar
 	}
 
 func get_score_multiplier(category_id: String, matched: bool, context: Dictionary = {}) -> Dictionary:
-	return get_score_xmult(category_id, matched, context)
+	return {
+		"total": 1.0,
+		"sources": []
+	}
 
 func get_score_xmult(category_id: String, matched: bool, context: Dictionary = {}) -> Dictionary:
-	if not matched:
-		return {
-			"total": 1.0,
-			"sources": []
-		}
-	var total_multiplier: float = 1.0
-	var sources: Array = []
-	for curse_data in curses:
-		var curse_multiplier: float = ScoringModifierRulesClass.get_x_multiplier(curse_data, category_id, matched, context)
-		if absf(curse_multiplier - 1.0) > 0.001:
-			sources.append({
-				"source_type": "curse",
-				"id": str(curse_data.get("id", "")),
-				"label": str(curse_data.get("label", Localization.text("common.curse", "Curse"))),
-				"multiplier": curse_multiplier
-			})
-			total_multiplier *= curse_multiplier
 	return {
-		"total": total_multiplier,
-		"sources": sources
+		"total": 1.0,
+		"sources": []
 	}
 
 func get_effect_total(effect_kind: String) -> int:

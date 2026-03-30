@@ -45,29 +45,28 @@ static func get_mult_bonus(record: Dictionary, category_id: String, matched: boo
 	return total
 
 static func get_multiplier(record: Dictionary, category_id: String, matched: bool, context: Dictionary = {}) -> float:
-	return get_x_multiplier(record, category_id, matched, context)
+	return 1.0
 
 static func get_x_multiplier(record: Dictionary, category_id: String, matched: bool, context: Dictionary = {}) -> float:
-	if not matched:
-		return 1.0
-	var total: float = 1.0
-	total *= float(record.get("multiplier", 1.0))
-	total *= CategoryAliasesClass.get_category_multiplier(record.get("category_multipliers", {}), category_id)
-	total *= float(record.get("matched_multiplier", 1.0))
-	for rule_data in record.get("conditional_rules", []):
-		if not (rule_data is Dictionary):
-			continue
-		if not _matches_condition(rule_data.get("when", {}), context):
-			continue
-		total *= float(rule_data.get("multiplier", 1.0))
-		total *= CategoryAliasesClass.get_category_multiplier(rule_data.get("category_multipliers", {}), category_id)
-		total *= float(rule_data.get("matched_multiplier", 1.0))
-	return total
+	return 1.0
 
 static func _get_contextual_chip_bonus(record: Dictionary, context: Dictionary) -> int:
 	var total: int = 0
+	var category_play_count: int = int(context.get("category_play_count", 0))
+	var categories_used: int = int(context.get("categories_used", 0))
+	var category_id: String = CategoryAliasesClass.normalize_category_id(str(context.get("category_id", "")))
 	total += int(record.get("active_even_bonus_per_die", 0)) * int(context.get("active_even_count", 0))
 	total += int(record.get("active_odd_bonus_per_die", 0)) * int(context.get("active_odd_count", 0))
+	total += int(record.get("matched_chip_bonus_per_play", 0)) * category_play_count
+	total += int(record.get("categories_used_chip_bonus_per_line", 0)) * categories_used
+	if bool(context.get("round_target_met", false)):
+		total += int(record.get("after_target_chip_bonus", 0))
+	if bool(context.get("previous_score_exists", false)):
+		total += int(record.get("previous_score_chip_bonus", 0))
+		total += int(round(float(int(context.get("previous_score_chips", 0))) * float(record.get("previous_score_chip_percent", 0.0))))
+	var category_play_bonus_map: Dictionary = record.get("category_play_bonus_per_play", {})
+	if category_id != "":
+		total += int(category_play_bonus_map.get(category_id, 0)) * category_play_count
 	var face_bonus_map: Dictionary = record.get("active_face_bonus_per_occurrence", {})
 	var active_face_counts: Dictionary = context.get("active_face_counts", {})
 	for face_key in face_bonus_map.keys():
@@ -78,8 +77,20 @@ static func _get_contextual_chip_bonus(record: Dictionary, context: Dictionary) 
 
 static func _get_contextual_mult_bonus(record: Dictionary, context: Dictionary) -> int:
 	var total: int = 0
+	var category_play_count: int = int(context.get("category_play_count", 0))
+	var categories_used: int = int(context.get("categories_used", 0))
+	var category_id: String = CategoryAliasesClass.normalize_category_id(str(context.get("category_id", "")))
 	total += int(record.get("active_even_mult_per_die", 0)) * int(context.get("active_even_count", 0))
 	total += int(record.get("active_odd_mult_per_die", 0)) * int(context.get("active_odd_count", 0))
+	total += int(record.get("matched_mult_bonus_per_play", 0)) * category_play_count
+	total += int(record.get("categories_used_mult_bonus_per_line", 0)) * categories_used
+	if bool(context.get("round_target_met", false)):
+		total += int(record.get("after_target_mult_bonus", 0))
+	if bool(context.get("previous_score_exists", false)):
+		total += int(record.get("previous_score_mult_bonus", 0))
+	var category_play_bonus_map: Dictionary = record.get("category_play_mult_bonus_per_play", {})
+	if category_id != "":
+		total += int(category_play_bonus_map.get(category_id, 0)) * category_play_count
 	var face_mult_map: Dictionary = record.get("active_face_mult_per_occurrence", {})
 	var active_face_counts: Dictionary = context.get("active_face_counts", {})
 	for face_key in face_mult_map.keys():
@@ -120,6 +131,21 @@ static func _matches_condition(condition, context: Dictionary) -> bool:
 		return false
 	if when.has("categories_used_at_least") and int(context.get("categories_used", 0)) < int(when.get("categories_used_at_least", 0)):
 		return false
+	if when.has("category_play_count_at_least") and int(context.get("category_play_count", 0)) < int(when.get("category_play_count_at_least", 0)):
+		return false
+	if when.has("round_target_met"):
+		var requires_target_met: bool = bool(when.get("round_target_met", false))
+		if requires_target_met != bool(context.get("round_target_met", false)):
+			return false
+	if when.has("previous_score_exists"):
+		var requires_previous_score: bool = bool(when.get("previous_score_exists", false))
+		if requires_previous_score != bool(context.get("previous_score_exists", false)):
+			return false
+	if when.has("previous_score_category_is"):
+		var expected_category_id: String = CategoryAliasesClass.normalize_category_id(str(when.get("previous_score_category_is", "")))
+		var previous_category_id: String = CategoryAliasesClass.normalize_category_id(str(context.get("previous_score_category_id", "")))
+		if expected_category_id != previous_category_id:
+			return false
 	if when.has("active_face_count_at_least"):
 		var active_face_counts: Dictionary = context.get("active_face_counts", {})
 		for face_key in when.get("active_face_count_at_least", {}).keys():

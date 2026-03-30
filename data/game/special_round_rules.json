@@ -10,7 +10,7 @@
         "id": "closed_register",
         "label_key": "special_round.closed_register.label",
         "description_key": "special_round.closed_register.description",
-        "effect_kind": "no_cash_out",
+        "matched_mult_bonus": -1,
         "min_cycle": 1
     },
     {
@@ -76,6 +76,34 @@
         "label_key": "special_round.thin_margin.label",
         "description_key": "special_round.thin_margin.description",
         "matched_mult_bonus": -1,
+        "min_cycle": 5
+    },
+    {
+        "id": "cold_table",
+        "label_key": "special_round.cold_table.label",
+        "description_key": "special_round.cold_table.description",
+        "conditional_rules": [
+            {
+                "when": {
+                    "previous_score_exists": true
+                },
+                "matched_bonus": -10
+            }
+        ],
+        "min_cycle": 4
+    },
+    {
+        "id": "cut_wire",
+        "label_key": "special_round.cut_wire.label",
+        "description_key": "special_round.cut_wire.description",
+        "conditional_rules": [
+            {
+                "when": {
+                    "previous_score_exists": true
+                },
+                "matched_mult_bonus": -2
+            }
+        ],
         "min_cycle": 5
     }
 ]

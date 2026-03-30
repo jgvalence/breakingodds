@@ -1,7 +1,6 @@
 class_name CategoryPanelView
 extends RefCounted
 
-const ScoreBreakdownFormatterClass = preload("res://scripts/core/score_breakdown_formatter.gd")
 const UIPanelFactoryClass = preload("res://scripts/ui/views/ui_panel_factory.gd")
 
 var _root_panel: Control
@@ -49,33 +48,18 @@ func update(snapshot: Dictionary) -> void:
 		var button: Button = _category_buttons[slot_id]
 		var used: bool = bool(result.get("used", false))
 		var matched: bool = bool(result.get("matched", false))
-		var bonus: int = int(result.get("bonus", 0))
 		if used:
-			var used_breakdown: String = _format_breakdown(
-				int(result.get("used_base_chips", 0)),
-				int(result.get("used_chip_bonus", 0)),
-				int(result.get("used_mult", 1)),
-				float(result.get("used_xmult", 1.0))
-			)
-			button.text = Localization.textf("ui.categories.card.used", {
+			button.text = Localization.textf("ui.categories.card.used_compact", {
 				"label": result.get("label", slot_id),
-				"score": int(result.get("used_score", 0)),
-				"details": used_breakdown
-			}, "{label}\nAlready locked: {score}\n{details}")
+				"score": int(result.get("used_score", 0))
+			}, "{label}\nAlready locked: {score}")
 			DesignSystem.apply_button_variant(button, "score_card_used")
 			button.modulate = DesignSystem.get_color("muted", Color("#9CA3AF"))
 		elif matched:
-			var live_breakdown: String = _format_breakdown(
-				int(result.get("base_chips", 0)),
-				int(result.get("chip_bonus", bonus)),
-				int(result.get("mult", 1)),
-				float(result.get("xmult", 1.0))
-			)
-			button.text = Localization.textf("ui.categories.card.match", {
+			button.text = Localization.textf("ui.categories.card.match_compact", {
 				"label": result.get("label", slot_id),
-				"score": int(result.get("score", 0)),
-				"details": live_breakdown
-			}, "{label}\nLock now: {score}\n{details}")
+				"score": int(result.get("score", 0))
+			}, "{label}\nLock now: {score}")
 			DesignSystem.apply_button_variant(button, "score_card_live")
 			button.modulate = Color.WHITE
 		else:
@@ -102,7 +86,7 @@ func _rebuild_category_buttons(category_results: Array) -> void:
 		var button := Button.new()
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size = Vector2(0, 112)
+		button.custom_minimum_size = Vector2(0, 96)
 		button.clip_text = false
 		DesignSystem.apply_button_variant(button, "score_card_ready")
 		button.pressed.connect(_on_category_button_pressed.bind(slot_id))
@@ -134,10 +118,7 @@ func _play_resolution_feedback(snapshot: Dictionary) -> void:
 	if _category_buttons.has(slot_id):
 		var button: Button = _category_buttons[slot_id]
 		var score: int = int(resolution.get("score", 0))
-		var strong: bool = score >= 48 or int(resolution.get("mult", 1)) >= 4 or float(resolution.get("xmult", 1.0)) >= 1.5
+		var strong: bool = score >= 48 or int(resolution.get("mult", 1)) >= 4
 		DesignSystem.play_flash(button, Color(1.0, 0.94, 0.62, 1.0) if bool(resolution.get("matched", false)) else Color(1.0, 0.56, 0.56, 1.0), 0.26)
 		DesignSystem.play_pulse(button, 1.04 if strong else 1.025, 0.24)
 	_last_resolution_signature = resolution_signature
-
-func _format_breakdown(base_chips: int, chip_bonus: int, mult: int, xmult: float) -> String:
-	return ScoreBreakdownFormatterClass.format_compact(base_chips, chip_bonus, mult, xmult)

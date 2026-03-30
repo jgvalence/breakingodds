@@ -57,6 +57,12 @@ static func score_category(category_id: String, dice: Array[int], category: Dict
 		"full_house":
 			matched = _has_full_house(counts)
 			score_data = _score_with_formula(total, matched, category)
+		"dirty_straight":
+			matched = _has_distinct_values(sorted_dice, 4)
+			score_data = _score_with_formula(total, matched, category)
+		"low_chance":
+			matched = true
+			score_data = _score_with_formula(_score_low_faces(sorted_dice), matched, category)
 		"small_straight":
 			matched = _has_straight(sorted_dice, 4)
 			score_data = _build_manual_score(30, 1, matched)
@@ -81,7 +87,7 @@ static func score_category(category_id: String, dice: Array[int], category: Dict
 		"chips": int(score_data.get("chips", 0)),
 		"base_mult": int(score_data.get("base_mult", 1)),
 		"mult": int(score_data.get("mult", 1)),
-		"xmult": float(score_data.get("xmult", 1.0)),
+		"xmult": 1.0,
 		"score": int(score_data.get("score", 0)),
 		"matched": matched,
 		"dice": sorted_dice
@@ -94,17 +100,24 @@ static func _score_face(dice: Array[int], face: int) -> int:
 			total += face
 	return total
 
+static func _score_low_faces(dice: Array[int]) -> int:
+	var total: int = 0
+	for value in dice:
+		var face: int = int(value)
+		if face <= 3:
+			total += face
+	return total
+
 static func _score_with_formula(total: int, matched: bool, category: Dictionary) -> Dictionary:
 	if not matched:
 		return _build_manual_score(0, 1, false)
 	var base_chips: int = int(category.get("base_chips", category.get("base_score", 0)))
 	var total_chips_multiplier: float = float(category.get("total_chips_multiplier", category.get("total_multiplier", 1.0)))
 	var base_mult: int = max(1, int(category.get("base_mult", 1)))
-	var base_xmult: float = max(0.01, float(category.get("base_xmult", 1.0)))
 	var chips: int = base_chips + int(round(float(total) * total_chips_multiplier))
-	return _build_manual_score(chips, base_mult, true, base_xmult)
+	return _build_manual_score(chips, base_mult, true)
 
-static func _build_manual_score(chips: int, mult: int, matched: bool, xmult: float = 1.0, base_chips: int = -1) -> Dictionary:
+static func _build_manual_score(chips: int, mult: int, matched: bool, _xmult: float = 1.0, base_chips: int = -1) -> Dictionary:
 	if not matched:
 		return {
 			"base_chips": 0,
@@ -116,14 +129,13 @@ static func _build_manual_score(chips: int, mult: int, matched: bool, xmult: flo
 		}
 	var resolved_base_chips: int = chips if base_chips < 0 else base_chips
 	var resolved_mult: int = max(1, mult)
-	var resolved_xmult: float = max(0.01, xmult)
 	return {
 		"base_chips": max(0, resolved_base_chips),
 		"chips": max(0, chips),
 		"base_mult": resolved_mult,
 		"mult": resolved_mult,
-		"xmult": resolved_xmult,
-		"score": int(round(float(max(0, chips) * resolved_mult) * resolved_xmult))
+		"xmult": 1.0,
+		"score": int(round(float(max(0, chips) * resolved_mult)))
 	}
 
 static func _build_counts(dice: Array[int]) -> Dictionary:
@@ -144,6 +156,13 @@ static func _has_full_house(counts: Dictionary) -> bool:
 	var values: Array = counts.values()
 	values.sort()
 	return values == [2, 3]
+
+static func _has_distinct_values(dice: Array[int], minimum: int) -> bool:
+	var uniques: Array[int] = []
+	for value in dice:
+		if not uniques.has(value):
+			uniques.append(value)
+	return uniques.size() >= minimum
 
 static func _has_straight(dice: Array[int], target_length: int) -> bool:
 	var uniques: Array[int] = []

@@ -1,7 +1,7 @@
 class_name RunState
 extends RefCounted
 
-const SAVE_VERSION := 9
+const SAVE_VERSION := 12
 
 const CategoryAliasesClass = preload("res://scripts/core/category_aliases.gd")
 const ScoringModifierRulesClass = preload("res://scripts/core/scoring_modifier_rules.gd")
@@ -32,6 +32,14 @@ var filled_categories: Dictionary = {}
 var status: String = "idle"
 var round_state: String = "idle"
 var special_round_rules: Array = []
+var current_enemy: Dictionary = {}
+var enemy_hp_max: int = 0
+var enemy_hp_current: int = 0
+var enemy_overkill_damage: int = 0
+var enemy_healing_received: int = 0
+var encounters: Array = []
+var encounter_choice_rows: Dictionary = {}
+var selected_encounter_choices: Dictionary = {}
 
 var _rng := RandomNumberGenerator.new()
 var _bag = RunDiceBagClass.new()
@@ -58,11 +66,13 @@ var _shop_family_die_bias: int = 0
 var _shop_family_relic_bias: int = 0
 var _shop_family_upgrade_bias: int = 0
 var vip_tokens: int = 0
+var category_play_counts: Dictionary = {}
 
-func setup(run_blueprint: Dictionary, category_definitions: Array, special_round_rule_definitions: Array = []) -> void:
+func setup(run_blueprint: Dictionary, category_definitions: Array, special_round_rule_definitions: Array = [], encounter_definitions: Array = []) -> void:
 	blueprint = run_blueprint.duplicate(true)
 	sheet_categories = _normalize_sheet_categories(category_definitions)
 	special_round_rules = _normalize_special_round_rules(special_round_rule_definitions)
+	encounters = _normalize_encounters(encounter_definitions)
 	gold = int(blueprint.get("starting_gold", blueprint.get("starting_shards", 0)))
 	_rng.randomize()
 	status = "active"
@@ -77,6 +87,13 @@ func setup(run_blueprint: Dictionary, category_definitions: Array, special_round
 	last_resolution.clear()
 	last_reward.clear()
 	filled_categories.clear()
+	current_enemy.clear()
+	enemy_hp_max = 0
+	enemy_hp_current = 0
+	enemy_overkill_damage = 0
+	enemy_healing_received = 0
+	encounter_choice_rows.clear()
+	selected_encounter_choices.clear()
 	dice.clear()
 	held.clear()
 	_bag = RunDiceBagClass.new()
@@ -87,6 +104,7 @@ func setup(run_blueprint: Dictionary, category_definitions: Array, special_round
 	_curse_rack = RunCurseRackClass.new()
 	_curse_room = RunCurseRoomStateClass.new()
 	_route = RunRoomRouteClass.new()
+	_route.setup_pre_run()
 	_pending_bonus_rolls_next_attempt = 0
 	_reserve_keep_best_used_this_round = false
 	_reserve_swap_uses_this_round = 0
@@ -103,6 +121,7 @@ func setup(run_blueprint: Dictionary, category_definitions: Array, special_round
 	_shop_family_relic_bias = 0
 	_shop_family_upgrade_bias = 0
 	vip_tokens = 0
+	category_play_counts.clear()
 	var starting_pool_size: int = int(blueprint.get("starting_dice_pool_size", 7))
 	_bag.reset(starting_pool_size)
 	_relic_rack.reset()
@@ -125,6 +144,11 @@ func load_from_save(save_data: Dictionary) -> bool:
 	round_number = int(save_data.get("round_number", 0))
 	round_target = int(save_data.get("round_target", 0))
 	round_score = int(save_data.get("round_score", 0))
+	current_enemy = _copy_dictionary(save_data.get("current_enemy", {}))
+	enemy_hp_max = int(save_data.get("enemy_hp_max", round_target))
+	enemy_hp_current = int(save_data.get("enemy_hp_current", max(0, enemy_hp_max - min(round_score, enemy_hp_max))))
+	enemy_healing_received = int(save_data.get("enemy_healing_received", 0))
+	enemy_overkill_damage = int(save_data.get("enemy_overkill_damage", max(0, round_score - (enemy_hp_max + enemy_healing_received))))
 	gold = int(save_data.get("gold", 0))
 	rolls_left = int(save_data.get("rolls_left", 0))
 	attempt_index = int(save_data.get("attempt_index", 0))
@@ -153,6 +177,9 @@ func load_from_save(save_data: Dictionary) -> bool:
 	_shop_family_relic_bias = int(save_data.get("shop_family_relic_bias", 0))
 	_shop_family_upgrade_bias = int(save_data.get("shop_family_upgrade_bias", 0))
 	vip_tokens = int(save_data.get("vip_tokens", 0))
+	category_play_counts = _normalize_category_play_counts(save_data.get("category_play_counts", {}))
+	encounter_choice_rows = _normalize_encounter_choice_rows(save_data.get("encounter_choice_rows", {}))
+	selected_encounter_choices = _normalize_string_dictionary(save_data.get("selected_encounter_choices", {}))
 	_rng.randomize()
 	_bag = RunDiceBagClass.new()
 	_bag.load_from_save(_copy_dictionary(save_data.get("bag", {})))
@@ -182,6 +209,11 @@ func get_save_data() -> Dictionary:
 		"round_number": round_number,
 		"round_target": round_target,
 		"round_score": round_score,
+		"current_enemy": current_enemy.duplicate(true),
+		"enemy_hp_max": enemy_hp_max,
+		"enemy_hp_current": enemy_hp_current,
+		"enemy_overkill_damage": enemy_overkill_damage,
+		"enemy_healing_received": enemy_healing_received,
 		"gold": gold,
 		"rolls_left": rolls_left,
 		"attempt_index": attempt_index,
@@ -210,6 +242,9 @@ func get_save_data() -> Dictionary:
 		"shop_family_relic_bias": _shop_family_relic_bias,
 		"shop_family_upgrade_bias": _shop_family_upgrade_bias,
 		"vip_tokens": vip_tokens,
+		"category_play_counts": category_play_counts.duplicate(true),
+		"encounter_choice_rows": encounter_choice_rows.duplicate(true),
+		"selected_encounter_choices": selected_encounter_choices.duplicate(true),
 		"bag": _bag.get_save_data(),
 		"relic_rack": _relic_rack.get_save_data(),
 		"blessing_rack": _blessing_rack.get_save_data(),
@@ -220,7 +255,7 @@ func get_save_data() -> Dictionary:
 		"route": _route.get_save_data()
 	}
 
-func refresh_localized_strings(category_definitions: Array) -> void:
+func refresh_localized_strings(category_definitions: Array, encounter_definitions: Array = []) -> void:
 	var category_lookup: Dictionary = {}
 	for category_definition in category_definitions:
 		if category_definition is Dictionary:
@@ -254,6 +289,9 @@ func refresh_localized_strings(category_definitions: Array) -> void:
 		if last_resolution.has("slot_id"):
 			last_resolution["slot_id"] = _resolve_sheet_slot_id(str(last_resolution.get("slot_id", "")))
 	special_round_rules = _normalize_special_round_rules(special_round_rules)
+	if not encounter_definitions.is_empty():
+		encounters = _normalize_encounters(encounter_definitions)
+	_refresh_current_enemy_from_catalog()
 	_migrate_filled_entries_to_sheet_slots()
 	_bag.refresh_localized_strings()
 	_relic_rack.refresh_localized_strings()
@@ -263,7 +301,25 @@ func refresh_localized_strings(category_definitions: Array) -> void:
 	_curse_rack.refresh_localized_strings()
 	_curse_room.refresh_localized_strings()
 
-func begin_next_round() -> void:
+func set_encounters(definitions: Array) -> void:
+	encounters = _normalize_encounters(definitions)
+	_refresh_current_enemy_from_catalog()
+
+func apply_live_balance_blueprint(live_blueprint: Dictionary) -> void:
+	if live_blueprint.is_empty():
+		return
+	for raw_key in live_blueprint.keys():
+		var key: String = str(raw_key)
+		if not key.begins_with("shop_") and not key.begins_with("surplus_"):
+			continue
+		var live_value = live_blueprint[raw_key]
+		if live_value is Dictionary or live_value is Array:
+			blueprint[key] = live_value.duplicate(true)
+		else:
+			blueprint[key] = live_value
+	_sanitize_loaded_state()
+
+func begin_next_round(selected_choice_id: String = "") -> void:
 	if status != "active":
 		return
 	_event.clear()
@@ -272,8 +328,11 @@ func begin_next_round() -> void:
 		round_state = "lost"
 		return
 	round_number += 1
+	_ensure_encounter_choices_for_floor(round_number)
+	_select_encounter_choice_for_round(round_number, selected_choice_id)
 	round_target = _get_round_target(round_number)
 	round_score = 0
+	_set_current_enemy_for_round(round_number)
 	rolls_left = 0
 	attempt_index = 0
 	attempt_roll_number = 0
@@ -291,6 +350,8 @@ func begin_next_round() -> void:
 	_auto_hold_triggered_this_attempt = false
 	_shop_rerolls_this_visit = 0
 	_shop_relic_sale_active = false
+	_relic_rack.reset_round_charges()
+	_bag.reset_round_charges()
 	_bag.draw_active_dice(get_active_dice_target_count())
 	_route.setup_cycle(round_number, should_open_event(), should_add_curse())
 	round_state = "playing"
@@ -485,10 +546,10 @@ func can_use_reserve_redraw() -> bool:
 	return status == "active" and _route.get_current_room_kind() == "round" and round_state == "playing" and _bag.has_reserve_dice() and get_remaining_reserve_redraw_uses() > 0 and not is_special_rule_effect_active("reserve_locked")
 
 func can_continue_round() -> bool:
-	return status == "active" and _route.get_current_room_kind() == "round" and round_state == "cash_out" and get_remaining_category_count() > 0
+	return false
 
 func can_bank_round() -> bool:
-	return status == "active" and _route.get_current_room_kind() == "round" and round_state == "cash_out" and not is_special_rule_effect_active("no_cash_out")
+	return false
 
 func can_start_next_round() -> bool:
 	return status == "active" and _route.get_current_room_kind() == "hub" and _route.has_available_room_kind("next_round")
@@ -502,9 +563,11 @@ func can_buy_shop_offer(index: int) -> bool:
 	if index < 0 or index >= offers.size():
 		return false
 	var offer: Dictionary = offers[index]
-	if str(offer.get("kind", "")) == "buy_relic" and is_relic_rack_full():
+	if str(offer.get("kind", "")) != "buy_relic" and _is_relic_target_shop_offer(str(offer.get("kind", ""))) and not _has_shop_relic_edition_target(offer):
 		return false
-	return _shop.can_buy_offer(index, gold, _bag.can_purge_die(get_active_dice_target_count()))
+	if _is_die_target_shop_offer(str(offer.get("kind", ""))) and not _has_shop_die_edition_target(offer):
+		return false
+	return _shop.can_buy_offer(index, gold, vip_tokens, _bag.can_purge_die(get_active_dice_target_count()))
 
 func can_reroll_shop() -> bool:
 	return status == "active" and _route.get_current_room_kind() == "shop" and round_state == "shop" and not is_waiting_for_shop_selection() and gold >= get_shop_reroll_cost()
@@ -544,16 +607,29 @@ func get_pending_shop_target_dice() -> Array:
 	return _shop.get_target_dice(_bag.get_pool_dice(), get_active_dice_target_count())
 
 func get_pending_shop_target_relics() -> Array:
-	if not _shop_relic_sale_active:
+	if not _shop_relic_sale_active and get_pending_shop_stage() != "relic":
 		return []
 	var targets: Array = []
+	var pending_offer: Dictionary = get_pending_shop_offer()
+	var edition_kind: String = str(pending_offer.get("edition_kind", ""))
+	var offer_kind: String = str(pending_offer.get("kind", ""))
 	for relic_data in _relic_rack.get_relics():
 		if relic_data is not Dictionary:
 			continue
 		var target: Dictionary = relic_data.duplicate(true)
-		target["sale_gold"] = _calculate_relic_sale_value(target)
+		if _shop_relic_sale_active:
+			target["sale_gold"] = _calculate_relic_sale_value(target)
+		elif offer_kind == "buy_relic":
+			target["replace_label"] = str(pending_offer.get("label", Localization.text("common.relic", "Relic")))
+		elif edition_kind != "" and not _relic_rack.can_apply_edition(str(target.get("id", "")), edition_kind):
+			continue
 		targets.append(target)
 	return targets
+
+func get_pending_shop_target_slots() -> Array:
+	if get_pending_shop_stage() != "slot":
+		return []
+	return _shop.get_target_slots(get_sheet_categories())
 
 func get_pending_shop_value_options() -> Array:
 	return _shop.get_pending_value_options(_bag.get_pool_dice())
@@ -568,21 +644,30 @@ func cancel_pending_shop_selection() -> void:
 func get_shop_reroll_cost() -> int:
 	var base_cost: int = max(0, int(blueprint.get("shop_reroll_cost", 2)))
 	var step_cost: int = max(0, int(blueprint.get("shop_reroll_cost_step", 2)))
-	return max(0, base_cost + (_shop_rerolls_this_visit * step_cost) - _shop_reroll_discount)
+	return max(1, base_cost + (_shop_rerolls_this_visit * step_cost) - _shop_reroll_discount)
 
 func get_shop_vip_reroll_cost() -> int:
-	return max(1, int(blueprint.get("shop_vip_reroll_cost", 1)))
+	var base_cost: int = max(1, int(blueprint.get("shop_vip_reroll_cost", 2)))
+	var step_cost: int = max(0, int(blueprint.get("shop_vip_reroll_cost_step", 1)))
+	return max(1, base_cost + (_shop_rerolls_this_visit * step_cost))
 
 func get_shop_vip_meta_refresh_cost() -> int:
-	return max(1, int(blueprint.get("shop_vip_meta_refresh_cost", 1)))
+	var base_cost: int = max(1, int(blueprint.get("shop_vip_meta_refresh_cost", 2)))
+	var step_cost: int = max(0, int(blueprint.get("shop_vip_meta_refresh_cost_step", 1)))
+	return max(1, base_cost + (_shop_rerolls_this_visit * step_cost))
 
 func can_sell_shop_relics() -> bool:
 	return status == "active" and _route.get_current_room_kind() == "shop" and round_state == "shop" and not _shop.is_waiting_for_selection() and not _shop_relic_sale_active and _shop_sell_relics_unlocked and not _relic_rack.get_relics().is_empty()
 
 func get_shop_state_snapshot() -> Dictionary:
+	var passive_offer_bonus: int = _relic_rack.get_effect_total("shop_offer_bonus")
+	var passive_meta_offer_bonus: int = _relic_rack.get_effect_total("shop_meta_offer_bonus")
+	var passive_vip_offer_bonus: int = _relic_rack.get_effect_total("shop_vip_offer_bonus")
 	return {
-		"offer_bonus": _shop_offer_bonus,
+		"offer_bonus": _shop_offer_bonus + passive_offer_bonus,
 		"offer_bonus_max": int(blueprint.get("shop_offer_bonus_max", 2)),
+		"meta_offer_bonus": passive_meta_offer_bonus,
+		"vip_offer_bonus": passive_vip_offer_bonus,
 		"reroll_discount": _shop_reroll_discount,
 		"reroll_discount_max": int(blueprint.get("shop_reroll_discount_max", 2)),
 		"sell_relics_unlocked": _shop_sell_relics_unlocked,
@@ -593,7 +678,10 @@ func get_shop_state_snapshot() -> Dictionary:
 		"family_relic_bias": _shop_family_relic_bias,
 		"family_upgrade_bias": _shop_family_upgrade_bias,
 		"vip_tokens": vip_tokens,
+		"pool_count": get_pool_size(),
+		"sheet_slot_count": get_total_category_count(),
 		"relic_count": get_relic_count(),
+		"owned_relic_ids": _relic_rack.get_owned_ids(),
 		"max_relics": get_max_relics(),
 		"relic_slots_left": get_relic_slots_left(),
 		"relic_rack_full": is_relic_rack_full()
@@ -634,6 +722,7 @@ func apply_category_result(category_slot_id: String, result: Dictionary) -> void
 		return
 	var normalized_category_id: String = str(sheet_slot.get("category_id", sheet_slot.get("id", "")))
 	var score: int = int(result.get("score", 0))
+	var pre_enemy_score: int = int(result.get("pre_enemy_score", score))
 	var matched: bool = bool(result.get("matched", false))
 	var base_chips: int = int(result.get("base_chips", 0))
 	var chip_bonus: int = int(result.get("chip_bonus", result.get("bonus", 0)))
@@ -641,33 +730,69 @@ func apply_category_result(category_slot_id: String, result: Dictionary) -> void
 	var base_mult: int = int(result.get("base_mult", 1))
 	var mult_bonus: int = int(result.get("mult_bonus", 0))
 	var mult: int = int(result.get("mult", max(1, base_mult + mult_bonus)))
-	var xmult: float = float(result.get("xmult", result.get("multiplier", 1.0)))
 	var chip_sources: Array = _copy_array(result.get("chip_sources", result.get("bonus_sources", [])))
 	var mult_sources: Array = _copy_array(result.get("mult_sources", []))
-	var xmult_sources: Array = _copy_array(result.get("xmult_sources", result.get("multiplier_sources", [])))
+	var enemy_sources: Array = _copy_array(result.get("enemy_sources", []))
+	var enemy_blocked_damage: int = max(0, int(result.get("enemy_blocked_damage", 0)))
+	var requested_enemy_heal: int = max(0, int(result.get("enemy_heal_amount", 0)))
+	var enemy_hp_before: int = enemy_hp_current
+	var enemy_hp_after_damage: int = max(0, enemy_hp_before - score)
+	var kill_overkill_damage: int = max(0, score - enemy_hp_before) if enemy_hp_after_damage <= 0 else 0
+	var enemy_heal_applied: int = 0
+	category_play_counts[normalized_category_id] = get_category_play_count(normalized_category_id) + 1
 	round_score += score
+	enemy_hp_current = enemy_hp_after_damage
+	if requested_enemy_heal > 0 and enemy_hp_current > 0:
+		var healed_hp: int = min(enemy_hp_max, enemy_hp_current + requested_enemy_heal)
+		enemy_heal_applied = max(0, healed_hp - enemy_hp_current)
+		enemy_hp_current = healed_hp
+	enemy_healing_received += enemy_heal_applied
+	enemy_overkill_damage = kill_overkill_damage
+	if not current_enemy.is_empty():
+		current_enemy["current_hp"] = enemy_hp_current
+		current_enemy["overkill_damage"] = enemy_overkill_damage
+		current_enemy["healing_received"] = enemy_healing_received
+	var remaining_enemy_heal: int = enemy_heal_applied
+	for index in range(enemy_sources.size()):
+		var enemy_source: Dictionary = _copy_dictionary(enemy_sources[index])
+		var source_requested_heal: int = max(0, int(enemy_source.get("heal_amount", 0)))
+		if source_requested_heal > 0:
+			var applied_heal: int = min(source_requested_heal, remaining_enemy_heal)
+			enemy_source["applied_heal_amount"] = applied_heal
+			remaining_enemy_heal -= applied_heal
+		enemy_sources[index] = enemy_source
 	filled_categories[resolved_slot_id] = {
 		"slot_id": resolved_slot_id,
 		"category_id": normalized_category_id,
 		"label": str(result.get("label", normalized_category_id)),
+		"pre_enemy_score": pre_enemy_score,
 		"base_chips": base_chips,
 		"chip_bonus": chip_bonus,
 		"chips": chips,
 		"base_mult": base_mult,
 		"mult_bonus": mult_bonus,
 		"mult": mult,
-		"xmult": xmult,
+		"xmult": 1.0,
 		"base_score": base_chips,
 		"bonus": chip_bonus,
-		"multiplier": xmult,
+		"multiplier": mult,
 		"score": score,
 		"matched": matched,
 		"attempt_index": attempt_index,
+		"enemy_hp_before": enemy_hp_before,
+		"enemy_hp_after_damage": enemy_hp_after_damage,
+		"enemy_hp_after": enemy_hp_current,
+		"enemy_hp_max": enemy_hp_max,
+		"enemy_overkill_damage": enemy_overkill_damage,
+		"kill_overkill_damage": kill_overkill_damage,
+		"enemy_blocked_damage": enemy_blocked_damage,
+		"enemy_heal_amount": enemy_heal_applied,
 		"chip_sources": chip_sources,
 		"mult_sources": mult_sources,
-		"xmult_sources": xmult_sources,
+		"enemy_sources": enemy_sources,
+		"xmult_sources": [],
 		"bonus_sources": chip_sources,
-		"multiplier_sources": xmult_sources
+		"multiplier_sources": mult_sources
 	}
 	last_resolution = {
 		"slot_id": resolved_slot_id,
@@ -679,38 +804,48 @@ func apply_category_result(category_slot_id: String, result: Dictionary) -> void
 		"base_mult": base_mult,
 		"mult_bonus": mult_bonus,
 		"mult": mult,
-		"xmult": xmult,
+		"xmult": 1.0,
 		"base_score": base_chips,
+		"pre_enemy_score": pre_enemy_score,
 		"score": score,
 		"matched": matched,
 		"bonus": chip_bonus,
-		"multiplier": xmult,
+		"multiplier": mult,
 		"round_score": round_score,
 		"round_target": round_target,
+		"enemy_label": str(current_enemy.get("label", Localization.text("ui.run.enemy.fallback", "Enemy"))),
+		"enemy_id": str(current_enemy.get("id", "")),
+		"enemy_hp_before": enemy_hp_before,
+		"enemy_hp_after_damage": enemy_hp_after_damage,
+		"enemy_hp_after": enemy_hp_current,
+		"enemy_hp_max": enemy_hp_max,
+		"enemy_overkill_damage": enemy_overkill_damage,
+		"kill_overkill_damage": kill_overkill_damage,
+		"enemy_blocked_damage": enemy_blocked_damage,
+		"enemy_heal_amount": enemy_heal_applied,
 		"attempt_index": attempt_index,
 		"categories_used": get_used_category_count(),
 		"categories_remaining": get_remaining_category_count(),
 		"chip_sources": chip_sources,
 		"mult_sources": mult_sources,
-		"xmult_sources": xmult_sources,
+		"enemy_sources": enemy_sources,
+		"xmult_sources": [],
 		"bonus_sources": chip_sources,
-		"multiplier_sources": xmult_sources
+		"multiplier_sources": mult_sources
 	}
 	rolls_left = 0
 	clear_holds()
 	_apply_after_score_rules(resolved_slot_id, matched)
 
-	if round_score >= round_target:
-		if get_remaining_category_count() > 0:
-			if is_special_rule_effect_active("no_cash_out"):
-				round_state = "playing"
-			else:
-				round_state = "cash_out"
-		else:
-			bank_round_reward()
+	if is_enemy_defeated():
+		bank_round_reward()
 		return
 
 	if get_remaining_category_count() <= 0:
+		if _try_consume_emergency_save():
+			last_resolution["emergency_save"] = true
+			bank_round_reward()
+			return
 		status = "lost"
 		round_state = "lost"
 		return
@@ -718,47 +853,63 @@ func apply_category_result(category_slot_id: String, result: Dictionary) -> void
 	round_state = "playing"
 
 func continue_round() -> void:
-	if not can_continue_round():
-		return
-	round_state = "playing"
-	start_attempt()
+	return
 
 func bank_round_reward() -> Dictionary:
-	if status != "active" or round_score < round_target:
+	if status != "active" or not is_enemy_defeated():
 		return {}
 	var reward: Dictionary = _build_round_reward()
 	gold += int(reward.get("gold", 0))
 	vip_tokens += int(reward.get("vip_tokens", 0))
 	last_reward = reward.duplicate(true)
+	_relic_rack.advance_round_temporaries()
 	round_state = "between_rounds"
 	return reward.duplicate(true)
+
+func _try_consume_emergency_save() -> bool:
+	var rescue_relic: Dictionary = _relic_rack.get_first_active_effect_record("save_bust_once")
+	if rescue_relic.is_empty():
+		return false
+	var rescue_id: String = str(rescue_relic.get("id", ""))
+	if rescue_id == "":
+		return false
+	if not _relic_rack.consume_burnout_activation(rescue_id):
+		return false
+	round_score = max(round_score, round_target)
+	enemy_hp_current = 0
+	enemy_overkill_damage = max(0, round_score - (enemy_hp_max + enemy_healing_received))
+	last_resolution["emergency_save_label"] = str(rescue_relic.get("label", Localization.text("common.relic", "Relic")))
+	return true
 
 func buy_shop_offer(index: int) -> Dictionary:
 	if not can_buy_shop_offer(index):
 		return {}
 	var offer_preview: Dictionary = _shop.get_offers()[index]
-	if str(offer_preview.get("kind", "")) == "buy_relic" and is_relic_rack_full():
-		return {
-			"kind": "buy_relic_full",
-			"blocked": true,
-			"max_relics": get_max_relics()
-		}
-	if str(offer_preview.get("kind", "")) in ["remove_standard", "upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set"]:
-		var pending_offer: Dictionary = _shop.begin_target_selection(index, gold, _bag.can_purge_die(get_active_dice_target_count()))
+	var currency: String = str(offer_preview.get("currency", "gold"))
+	var preview_kind: String = str(offer_preview.get("kind", ""))
+	if (preview_kind == "buy_relic" and is_relic_rack_full()) or preview_kind in ["remove_standard", "upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic", "upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight"]:
+		var pending_offer: Dictionary = _shop.begin_target_selection(index, gold, vip_tokens, _bag.can_purge_die(get_active_dice_target_count()))
 		if pending_offer.is_empty():
 			return {}
 		return {
 			"kind": "shop_selection_pending",
 			"pending_kind": str(pending_offer.get("kind", "")),
 			"label": str(pending_offer.get("label", "Offer")),
-			"cost": int(pending_offer.get("cost", 0))
+			"cost": int(pending_offer.get("cost", 0)),
+			"currency": currency
 		}
 	var offer: Dictionary = _shop.consume_offer(index)
-	gold -= int(offer.get("cost", 0))
+	currency = str(offer.get("currency", currency))
+	var purchase_cost: int = int(offer.get("cost", 0))
+	if currency == "vip":
+		vip_tokens -= purchase_cost
+	else:
+		gold -= purchase_cost
 	var result: Dictionary = {
 		"kind": str(offer.get("kind", "")),
 		"label": str(offer.get("label", "Offer")),
-		"cost": int(offer.get("cost", 0))
+		"cost": purchase_cost,
+		"currency": currency
 	}
 	match str(offer.get("kind", "")):
 		"buy_die":
@@ -771,6 +922,14 @@ func buy_shop_offer(index: int) -> Dictionary:
 			var relic_id: String = _relic_rack.add_relic(relic_data)
 			result["relic_id"] = relic_id
 			result["relic_label"] = str(relic_data.get("label", "Relic"))
+		"grant_temp_relic_house_loaner":
+			var temp_relic_data: Dictionary = ContentRegistry.get_relic(str(offer.get("relic_id", "house_loaner")))
+			if temp_relic_data.is_empty():
+				return {}
+			var temp_relic_id: String = _relic_rack.add_relic(temp_relic_data)
+			result["kind"] = "buy_temp_relic"
+			result["relic_id"] = temp_relic_id
+			result["relic_label"] = str(temp_relic_data.get("label", Localization.text("common.relic", "Relic")))
 		"upgrade_shop_offer_bonus":
 			_shop_offer_bonus = min(_shop_offer_bonus + int(offer.get("value", 1)), int(blueprint.get("shop_offer_bonus_max", 2)))
 			result["value"] = _shop_offer_bonus
@@ -809,6 +968,8 @@ func select_shop_die(die_id: String) -> Dictionary:
 	match str(selection.get("kind", "")):
 		"remove_standard":
 			return confirm_purge_standard_die(die_id)
+		"upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic":
+			return _finalize_shop_die_edition_selection(selection)
 		_:
 			return selection
 
@@ -833,8 +994,88 @@ func select_shop_value(option_index: int) -> Dictionary:
 	return _finalize_shop_face_selection(selection)
 
 func select_shop_relic(relic_id: String) -> Dictionary:
-	if status != "active" or _route.get_current_room_kind() != "shop" or round_state != "shop" or not _shop_relic_sale_active:
+	if status != "active" or _route.get_current_room_kind() != "shop" or round_state != "shop":
 		return {}
+	if not _shop_relic_sale_active:
+		var pending_offer: Dictionary = _shop.get_pending_offer()
+		if pending_offer.is_empty() or not _is_relic_target_shop_offer(str(pending_offer.get("kind", ""))):
+			return {}
+		if str(pending_offer.get("kind", "")) == "buy_relic":
+			var replacement_offer_index: int = _find_shop_offer_index_by_id(str(pending_offer.get("id", "")))
+			if replacement_offer_index < 0:
+				_shop.cancel_pending_selection()
+				return {}
+			var replacement_currency: String = str(pending_offer.get("currency", "gold"))
+			var replacement_cost: int = int(pending_offer.get("cost", 0))
+			if replacement_currency == "vip":
+				if vip_tokens < replacement_cost:
+					_shop.cancel_pending_selection()
+					return {}
+			elif gold < replacement_cost:
+				_shop.cancel_pending_selection()
+				return {}
+			var removed_relic: Dictionary = _relic_rack.remove_relic(relic_id)
+			if removed_relic.is_empty():
+				_shop.cancel_pending_selection()
+				return {}
+			var finalized_replacement_offer: Dictionary = _shop.consume_offer(replacement_offer_index)
+			if finalized_replacement_offer.is_empty():
+				_relic_rack.add_relic(removed_relic)
+				return {}
+			var incoming_relic: Dictionary = finalized_replacement_offer.get("relic", {}).duplicate(true)
+			var added_relic_id: String = _relic_rack.add_relic(incoming_relic)
+			if replacement_currency == "vip":
+				vip_tokens -= replacement_cost
+			else:
+				gold -= replacement_cost
+			return {
+				"kind": "buy_relic",
+				"replacement": true,
+				"label": str(finalized_replacement_offer.get("label", "Offer")),
+				"cost": replacement_cost,
+				"currency": replacement_currency,
+				"relic_id": added_relic_id,
+				"relic_label": str(incoming_relic.get("label", Localization.text("common.relic", "Relic"))),
+				"replaced_relic_id": str(removed_relic.get("id", "")),
+				"replaced_relic_label": str(removed_relic.get("label", Localization.text("common.relic", "Relic")))
+			}
+		var edition_kind: String = str(pending_offer.get("edition_kind", ""))
+		if not _relic_rack.can_apply_edition(relic_id, edition_kind):
+			return {}
+		var offer_index: int = _find_shop_offer_index_by_id(str(pending_offer.get("id", "")))
+		if offer_index < 0:
+			_shop.cancel_pending_selection()
+			return {}
+		var currency: String = str(pending_offer.get("currency", "vip"))
+		var cost: int = int(pending_offer.get("cost", 0))
+		if currency == "vip":
+			if vip_tokens < cost:
+				_shop.cancel_pending_selection()
+				return {}
+		elif gold < cost:
+			_shop.cancel_pending_selection()
+			return {}
+		var edition_result: Dictionary = _relic_rack.apply_edition(relic_id, _build_shop_edition_data(pending_offer))
+		if edition_result.is_empty():
+			_shop.cancel_pending_selection()
+			return {}
+		var finalized_offer: Dictionary = _shop.consume_offer(offer_index)
+		if finalized_offer.is_empty():
+			return {}
+		if currency == "vip":
+			vip_tokens -= cost
+		else:
+			gold -= cost
+		return {
+			"kind": str(pending_offer.get("kind", "")),
+			"label": str(finalized_offer.get("label", "Offer")),
+			"cost": cost,
+			"currency": currency,
+			"relic_id": relic_id,
+			"relic_label": str(edition_result.get("relic_label", Localization.text("common.relic", "Relic"))),
+			"edition_kind": str(edition_result.get("edition_kind", edition_kind)),
+			"edition_label": str(edition_result.get("edition_label", edition_kind.capitalize()))
+		}
 	var removed: Dictionary = _relic_rack.remove_relic(relic_id)
 	if removed.is_empty():
 		return {}
@@ -846,6 +1087,53 @@ func select_shop_relic(relic_id: String) -> Dictionary:
 		"relic_id": str(removed.get("id", "")),
 		"relic_label": str(removed.get("label", Localization.text("common.relic", "Relic"))),
 		"gold": sale_gold
+	}
+
+func select_shop_slot(slot_id: String) -> Dictionary:
+	if status != "active" or _route.get_current_room_kind() != "shop" or round_state != "shop":
+		return {}
+	var selection: Dictionary = _shop.select_pending_slot(slot_id, get_sheet_categories())
+	if selection.is_empty():
+		return {}
+	if not bool(selection.get("resolved", false)):
+		return selection
+	return _finalize_shop_slot_selection(selection)
+
+func _finalize_shop_die_edition_selection(selection: Dictionary) -> Dictionary:
+	var pending_offer_id: String = str(selection.get("offer_id", ""))
+	var offer_index: int = _find_shop_offer_index_by_id(pending_offer_id)
+	if offer_index < 0:
+		_shop.cancel_pending_selection()
+		return {}
+	var currency: String = str(selection.get("currency", "vip"))
+	var cost: int = int(selection.get("cost", 0))
+	if currency == "vip":
+		if vip_tokens < cost:
+			_shop.cancel_pending_selection()
+			return {}
+	elif gold < cost:
+		_shop.cancel_pending_selection()
+		return {}
+	var edition_result: Dictionary = _bag.apply_edition(str(selection.get("die_id", "")), _build_shop_edition_data(selection))
+	if edition_result.is_empty():
+		_shop.cancel_pending_selection()
+		return {}
+	var finalized_offer: Dictionary = _shop.consume_offer(offer_index)
+	if finalized_offer.is_empty():
+		return {}
+	if currency == "vip":
+		vip_tokens -= cost
+	else:
+		gold -= cost
+	return {
+		"kind": str(selection.get("kind", "")),
+		"label": str(finalized_offer.get("label", "Offer")),
+		"cost": cost,
+		"currency": currency,
+		"die_id": str(selection.get("die_id", "")),
+		"die_label": str(edition_result.get("die_label", Localization.text("common.die", "Die"))),
+		"edition_kind": str(edition_result.get("edition_kind", str(selection.get("edition_kind", "")))),
+		"edition_label": str(edition_result.get("edition_label", str(selection.get("edition_kind", "")).capitalize()))
 	}
 
 func _finalize_shop_face_selection(selection: Dictionary) -> Dictionary:
@@ -886,6 +1174,50 @@ func _finalize_shop_face_selection(selection: Dictionary) -> Dictionary:
 		"new_value": int(mutation.get("new_value", selection.get("value", 0)))
 	}
 
+func _finalize_shop_slot_selection(selection: Dictionary) -> Dictionary:
+	var pending_offer_id: String = str(selection.get("offer_id", ""))
+	var offer_index: int = _find_shop_offer_index_by_id(pending_offer_id)
+	if offer_index < 0:
+		_shop.cancel_pending_selection()
+		return {}
+	var currency: String = str(selection.get("currency", "gold"))
+	var cost: int = int(selection.get("cost", 0))
+	if currency == "vip":
+		if vip_tokens < cost:
+			_shop.cancel_pending_selection()
+			return {}
+	elif gold < cost:
+		_shop.cancel_pending_selection()
+		return {}
+	var new_category_id: String = str(selection.get("new_category_id", ""))
+	if new_category_id == "":
+		_shop.cancel_pending_selection()
+		return {}
+	var replacement: Dictionary = replace_sheet_slot(str(selection.get("slot_id", "")), {
+		"id": new_category_id
+	})
+	if replacement.is_empty():
+		_shop.cancel_pending_selection()
+		return {}
+	var finalized_offer: Dictionary = _shop.consume_offer(offer_index)
+	if finalized_offer.is_empty():
+		return {}
+	if currency == "vip":
+		vip_tokens -= cost
+	else:
+		gold -= cost
+	return {
+		"kind": str(selection.get("kind", "")),
+		"label": str(finalized_offer.get("label", "Offer")),
+		"cost": cost,
+		"currency": currency,
+		"slot_id": str(selection.get("slot_id", "")),
+		"slot_label": str(replacement.get("previous_label", selection.get("slot_label", Localization.text("ui.section.categories", "Score Sheet")))),
+		"previous_label": str(replacement.get("previous_label", "")),
+		"new_label": str(replacement.get("new_label", selection.get("new_category_label", ""))),
+		"new_category_id": new_category_id
+	}
+
 func reroll_shop(special_dice_catalog: Array, relic_catalog: Array = []) -> Dictionary:
 	if not can_reroll_shop():
 		return {}
@@ -910,6 +1242,7 @@ func reroll_shop_with_vip(special_dice_catalog: Array, relic_catalog: Array = []
 		return {}
 	var cost: int = get_shop_vip_reroll_cost()
 	vip_tokens -= cost
+	_shop_rerolls_this_visit += 1
 	_shop.reroll_offers(
 		blueprint,
 		special_dice_catalog,
@@ -931,6 +1264,7 @@ func refresh_shop_meta_with_vip() -> Dictionary:
 	if refreshed_count <= 0:
 		return {}
 	vip_tokens -= cost
+	_shop_rerolls_this_visit += 1
 	return {
 		"kind": "shop_refresh_meta_vip",
 		"cost": cost,
@@ -973,6 +1307,7 @@ func select_event_choice(index: int, blessing_catalog: Array = [], curse_catalog
 	var resolution: Dictionary = _resolve_instant_event_choice(choice, blessing_catalog, curse_catalog, special_dice_catalog, relic_catalog)
 	if resolution.is_empty():
 		return {}
+	resolution["resolved"] = true
 	_event.clear()
 	round_state = "between_rounds"
 	return resolution
@@ -988,6 +1323,7 @@ func select_event_die(die_id: String, rng: RandomNumberGenerator) -> Dictionary:
 	var resolution: Dictionary = _resolve_selected_event_die_effect(die_id, rng)
 	if resolution.is_empty():
 		return {}
+	resolution["resolved"] = true
 	_event.clear()
 	round_state = "between_rounds"
 	return resolution
@@ -1003,6 +1339,7 @@ func select_event_slot(slot_id: String, category_catalog: Array) -> Dictionary:
 	var resolution: Dictionary = _resolve_selected_event_slot_effect(slot_id, category_catalog)
 	if resolution.is_empty():
 		return {}
+	resolution["resolved"] = true
 	_event.clear()
 	round_state = "between_rounds"
 	return resolution
@@ -1017,6 +1354,7 @@ func resolve_event_face_choice(face_index: int) -> Dictionary:
 	var resolution: Dictionary = _resolve_selected_event_face_effect(choice_data, selected_die_id, face_index)
 	if resolution.is_empty():
 		return {}
+	resolution["resolved"] = true
 	_event.clear()
 	round_state = "between_rounds"
 	return resolution
@@ -1047,9 +1385,34 @@ func redraw_active_from_reserve(active_index: int, rng: RandomNumberGenerator, r
 	return swap
 
 func get_reward_preview() -> Dictionary:
-	if round_score < round_target:
+	if not is_enemy_defeated():
 		return {}
 	return _build_round_reward()
+
+func get_vip_progress_preview() -> Dictionary:
+	return _build_vip_progress_preview()
+
+func get_round_chain_preview() -> Dictionary:
+	var chain_chip_percent: float = max(0.0, float(blueprint.get("round_chain_chip_percent", 0.0)))
+	var chain_mult_per_line: int = max(0, int(blueprint.get("round_chain_mult_per_used_line_after_target", 0)))
+	var chain_mult_cap: int = max(0, int(blueprint.get("round_chain_mult_cap", 0)))
+	var categories_used: int = get_used_category_count()
+	var chip_bonus: int = 0
+	if not last_resolution.is_empty() and chain_chip_percent > 0.0:
+		chip_bonus = max(0, int(round(float(int(last_resolution.get("chips", 0))) * chain_chip_percent)))
+	var mult_bonus: int = 0
+	if is_enemy_defeated() and categories_used > 0 and chain_mult_per_line > 0:
+		mult_bonus = categories_used * chain_mult_per_line
+		if chain_mult_cap > 0:
+			mult_bonus = min(mult_bonus, chain_mult_cap)
+	return {
+		"chip_bonus": chip_bonus,
+		"mult_bonus": mult_bonus,
+		"categories_used": categories_used,
+		"previous_score_exists": not last_resolution.is_empty(),
+		"target_broken": is_enemy_defeated(),
+		"active": chip_bonus > 0 or mult_bonus > 0
+	}
 
 func get_remaining_category_count() -> int:
 	return max(0, sheet_categories.size() - filled_categories.size())
@@ -1062,6 +1425,13 @@ func get_total_category_count() -> int:
 
 func get_sheet_categories() -> Array:
 	return sheet_categories.duplicate(true)
+
+func get_category_play_counts() -> Dictionary:
+	return category_play_counts.duplicate(true)
+
+func get_category_play_count(category_id: String) -> int:
+	var normalized_category_id: String = CategoryAliasesClass.normalize_category_id(category_id)
+	return int(category_play_counts.get(normalized_category_id, 0))
 
 func get_sheet_slot(category_slot_id: String) -> Dictionary:
 	var resolved_slot_id: String = _resolve_sheet_slot_id(category_slot_id)
@@ -1111,6 +1481,136 @@ func get_roll_number_for_display() -> int:
 func get_target_for_round(target_round_number: int) -> int:
 	return _get_round_target(target_round_number)
 
+func get_current_enemy() -> Dictionary:
+	var enemy_view: Dictionary = current_enemy.duplicate(true)
+	if not enemy_view.is_empty():
+		enemy_view["max_hp"] = enemy_hp_max
+		enemy_view["current_hp"] = enemy_hp_current
+		enemy_view["overkill_damage"] = enemy_overkill_damage
+		enemy_view["healing_received"] = enemy_healing_received
+	return enemy_view
+
+func get_enemy_primary_passive(target_round_number: int = -1) -> Dictionary:
+	var effective_round_number: int = target_round_number
+	if effective_round_number <= 0:
+		effective_round_number = round_number
+	if effective_round_number == round_number and not current_enemy.is_empty():
+		return _get_primary_enemy_passive(current_enemy)
+	return _get_primary_enemy_passive(_build_enemy_for_round(effective_round_number))
+
+func get_enemy_for_round(target_round_number: int) -> Dictionary:
+	if target_round_number == round_number and not current_enemy.is_empty():
+		return get_current_enemy()
+	return _build_enemy_for_round(target_round_number)
+
+func get_enemy_hp_max() -> int:
+	return enemy_hp_max
+
+func get_enemy_hp_current() -> int:
+	return enemy_hp_current
+
+func get_enemy_overkill_damage() -> int:
+	return enemy_overkill_damage
+
+func get_enemy_healing_received() -> int:
+	return enemy_healing_received
+
+func is_enemy_defeated() -> bool:
+	return enemy_hp_max > 0 and enemy_hp_current <= 0
+
+func build_enemy_damage_preview(category_id: String, matched: bool, raw_damage: int, context: Dictionary = {}, target_round_number: int = -1) -> Dictionary:
+	var effective_round_number: int = target_round_number if target_round_number > 0 else round_number
+	var enemy_data: Dictionary = get_current_enemy() if effective_round_number == round_number and not current_enemy.is_empty() else get_enemy_for_round(effective_round_number)
+	var adjusted_damage: int = max(0, raw_damage)
+	var blocked_damage: int = 0
+	var heal_amount: int = 0
+	var enemy_sources: Array = []
+	if enemy_data.is_empty():
+		return {
+			"damage": adjusted_damage,
+			"blocked_damage": blocked_damage,
+			"heal_amount": heal_amount,
+			"sources": enemy_sources
+		}
+	for passive_effect in enemy_data.get("passive_effects", []):
+		if passive_effect is not Dictionary:
+			continue
+		var passive_record: Dictionary = passive_effect
+		var effect_kind: String = str(passive_record.get("effect_kind", ""))
+		var passive_label: String = str(passive_record.get("label", enemy_data.get("passive_label", enemy_data.get("label", Localization.text("ui.run.enemy.fallback", "Enemy")))))
+		var source_id: String = str(passive_record.get("id", "%s_%s" % [str(enemy_data.get("id", "enemy")), effect_kind]))
+		match effect_kind:
+			"armor_per_score":
+				if matched and adjusted_damage > 0:
+					var armor_value: int = max(0, int(passive_record.get("value", 0)))
+					var blocked: int = min(adjusted_damage, armor_value)
+					if blocked > 0:
+						adjusted_damage -= blocked
+						blocked_damage += blocked
+						enemy_sources.append({
+							"source_type": "enemy",
+							"id": source_id,
+							"label": passive_label,
+							"effect_kind": effect_kind,
+							"blocked_damage": blocked
+						})
+			"armor_on_repeat_line":
+				if matched and adjusted_damage > 0 and int(context.get("category_play_count", 0)) > 0:
+					var repeat_block: int = min(adjusted_damage, max(0, int(passive_record.get("value", 0))))
+					if repeat_block > 0:
+						adjusted_damage -= repeat_block
+						blocked_damage += repeat_block
+						enemy_sources.append({
+							"source_type": "enemy",
+							"id": source_id,
+							"label": passive_label,
+							"effect_kind": effect_kind,
+							"blocked_damage": repeat_block
+						})
+			"heal_on_miss":
+				if not matched:
+					var miss_heal: int = max(0, int(passive_record.get("value", 0)))
+					if miss_heal > 0:
+						heal_amount += miss_heal
+						enemy_sources.append({
+							"source_type": "enemy",
+							"id": source_id,
+							"label": passive_label,
+							"effect_kind": effect_kind,
+							"heal_amount": miss_heal
+						})
+			"heal_on_low_hit":
+				var threshold: int = max(0, int(passive_record.get("threshold", 0)))
+				if matched and adjusted_damage > 0 and adjusted_damage <= threshold:
+					var low_hit_heal: int = max(0, int(passive_record.get("value", 0)))
+					if low_hit_heal > 0:
+						heal_amount += low_hit_heal
+						enemy_sources.append({
+							"source_type": "enemy",
+							"id": source_id,
+							"label": passive_label,
+							"effect_kind": effect_kind,
+							"heal_amount": low_hit_heal
+						})
+			"heal_on_repeat_line":
+				if matched and int(context.get("category_play_count", 0)) > 0:
+					var repeat_heal: int = max(0, int(passive_record.get("value", 0)))
+					if repeat_heal > 0:
+						heal_amount += repeat_heal
+						enemy_sources.append({
+							"source_type": "enemy",
+							"id": source_id,
+							"label": passive_label,
+							"effect_kind": effect_kind,
+							"heal_amount": repeat_heal
+						})
+	return {
+		"damage": adjusted_damage,
+		"blocked_damage": blocked_damage,
+		"heal_amount": heal_amount,
+		"sources": enemy_sources
+	}
+
 func get_current_room_kind() -> String:
 	return _route.get_current_room_kind()
 
@@ -1119,6 +1619,40 @@ func get_room_route() -> Array:
 
 func has_available_room_kind(kind: String) -> bool:
 	return _route.has_available_room_kind(kind)
+
+func has_selected_encounter_choice(target_round_number: int) -> bool:
+	return selected_encounter_choices.has(str(target_round_number))
+
+func get_hub_encounter_choices(target_round_number: int) -> Array:
+	_ensure_encounter_choices_for_floor(target_round_number)
+	var choices: Array = []
+	var round_key: String = str(target_round_number)
+	var selected_choice_id: String = str(selected_encounter_choices.get(round_key, ""))
+	var row_is_active: bool = _route.get_current_room_kind() == "hub" and target_round_number == round_number + 1 and _route.has_available_room_kind("next_round")
+	var row_is_completed: bool = target_round_number < round_number
+	var row_is_current: bool = _route.get_current_room_kind() == "round" and target_round_number == round_number
+	for choice_data in encounter_choice_rows.get(round_key, []):
+		if not (choice_data is Dictionary):
+			continue
+		var choice_record: Dictionary = choice_data
+		var enemy_data: Dictionary = _build_enemy_from_encounter_id(str(choice_record.get("encounter_id", "")), target_round_number)
+		if enemy_data.is_empty():
+			continue
+		var choice_id: String = str(choice_record.get("choice_id", ""))
+		choices.append({
+			"id": choice_id,
+			"round_number": target_round_number,
+			"enemy": enemy_data,
+			"label": str(enemy_data.get("label", Localization.text("ui.run.enemy.fallback", "Enemy"))),
+			"family_label": str(enemy_data.get("family_label", "")),
+			"intent_summary": str(enemy_data.get("intent_summary", "")),
+			"clickable": row_is_active,
+			"selected": choice_id == selected_choice_id,
+			"current": row_is_current and choice_id == selected_choice_id,
+			"completed": row_is_completed and choice_id == selected_choice_id,
+			"skipped": (row_is_completed or row_is_current) and choice_id != selected_choice_id
+		})
+	return choices
 
 func skip_available_room_kind(kind: String) -> Dictionary:
 	return _route.skip_available_room_kind(kind)
@@ -1131,11 +1665,31 @@ func enter_route_room(room_id: String) -> Dictionary:
 		if str(room_data.get("state", "")) != "available":
 			return {}
 		begin_next_round()
+		var entered_round: Dictionary = _route.enter_available_room_kind("round")
+		if not entered_round.is_empty():
+			return entered_round
 		return {
 			"kind": "next_round",
 			"transition": "next_cycle"
 		}
 	return _route.enter_room(room_id)
+
+func enter_hub_encounter_choice(choice_id: String) -> Dictionary:
+	if choice_id == "":
+		return {}
+	if status != "active" or _route.get_current_room_kind() != "hub" or not _route.has_available_room_kind("next_round"):
+		return {}
+	var target_round_number: int = round_number + 1
+	var selected_choice: Dictionary = _select_encounter_choice_for_round(target_round_number, choice_id)
+	if selected_choice.is_empty():
+		return {}
+	begin_next_round(str(selected_choice.get("choice_id", "")))
+	var entered_round: Dictionary = _route.enter_available_room_kind("round")
+	if entered_round.is_empty():
+		return {}
+	entered_round["choice_id"] = str(selected_choice.get("choice_id", ""))
+	entered_round["encounter_id"] = str(selected_choice.get("encounter_id", ""))
+	return entered_round
 
 func complete_current_room() -> Dictionary:
 	return _route.complete_current_room()
@@ -1161,8 +1715,46 @@ func get_pool_dice() -> Array:
 func get_relics() -> Array:
 	return _relic_rack.get_relics()
 
+func consume_retrigger_charges_from_resolution(resolution: Dictionary) -> void:
+	if resolution.is_empty():
+		return
+	var consumed_keys: Dictionary = {}
+	var burnout_keys: Dictionary = {}
+	for source_list_key in ["chip_sources", "mult_sources"]:
+		for source in resolution.get(source_list_key, []):
+			if not (source is Dictionary):
+				continue
+			if not bool(source.get("retriggered", false)):
+				continue
+			var owner_type: String = str(source.get("retrigger_owner_type", ""))
+			var owner_id: String = str(source.get("retrigger_owner_id", ""))
+			if owner_type == "" or owner_id == "":
+				continue
+			var consumed_key: String = "%s:%s" % [owner_type, owner_id]
+			if consumed_keys.has(consumed_key):
+				continue
+			_consume_retrigger_charge(owner_type, owner_id)
+			consumed_keys[consumed_key] = true
+			if bool(source.get("retrigger_random", false)) and not burnout_keys.has(consumed_key):
+				_consume_burnout_activation(owner_type, owner_id)
+				burnout_keys[consumed_key] = true
+
 func get_relic_count() -> int:
-	return _relic_rack.get_relics().size()
+	return _relic_rack.get_slotted_count()
+
+func _consume_retrigger_charge(owner_type: String, owner_id: String) -> void:
+	match owner_type:
+		"relic":
+			_relic_rack.consume_retrigger_charge(owner_id)
+		"die":
+			_bag.consume_retrigger_charge(owner_id)
+
+func _consume_burnout_activation(owner_type: String, owner_id: String) -> void:
+	match owner_type:
+		"relic":
+			_relic_rack.consume_burnout_activation(owner_id)
+		"die":
+			_bag.consume_burnout_activation(owner_id)
 
 func get_max_relics() -> int:
 	return max(1, int(blueprint.get("max_relics", 7)))
@@ -1172,6 +1764,38 @@ func get_relic_slots_left() -> int:
 
 func is_relic_rack_full() -> bool:
 	return get_relic_count() >= get_max_relics()
+
+func _is_relic_target_shop_offer(kind: String) -> bool:
+	return kind in ["buy_relic", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic"]
+
+func _is_die_target_shop_offer(kind: String) -> bool:
+	return kind in ["upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic"]
+
+func _has_shop_relic_edition_target(offer: Dictionary) -> bool:
+	var edition_kind: String = str(offer.get("edition_kind", ""))
+	if edition_kind == "":
+		return false
+	for relic_data in _relic_rack.get_relics():
+		if relic_data is Dictionary and _relic_rack.can_apply_edition(str(relic_data.get("id", "")), edition_kind):
+			return true
+	return false
+
+func _has_shop_die_edition_target(offer: Dictionary) -> bool:
+	var edition_kind: String = str(offer.get("edition_kind", ""))
+	if edition_kind == "":
+		return false
+	for die_data in _bag.get_pool_dice():
+		if die_data is Dictionary and _bag.can_apply_edition(str(die_data.get("id", "")), edition_kind):
+			return true
+	return false
+
+func _build_shop_edition_data(offer_data: Dictionary) -> Dictionary:
+	return {
+		"edition_kind": str(offer_data.get("edition_kind", "")),
+		"flat_bonus": int(offer_data.get("flat_bonus", 0)),
+		"mult_bonus": int(offer_data.get("mult_bonus", 0)),
+		"matched_multiplier": float(offer_data.get("matched_multiplier", 1.0))
+	}
 
 func _build_shop_relic_sale_offer() -> Dictionary:
 	return {
@@ -1280,16 +1904,28 @@ func get_curse_score_mult_bonus(category_id: String, matched: bool, context: Dic
 	return _curse_rack.get_score_mult_bonus(category_id, matched, context)
 
 func get_active_score_multiplier(category_id: String, matched: bool, context: Dictionary = {}) -> Dictionary:
-	return _bag.get_active_score_xmult(category_id, matched, context)
+	return {
+		"total": 1.0,
+		"sources": []
+	}
 
 func get_relic_score_multiplier(category_id: String, matched: bool, context: Dictionary = {}) -> Dictionary:
-	return _relic_rack.get_score_xmult(category_id, matched, context)
+	return {
+		"total": 1.0,
+		"sources": []
+	}
 
 func get_blessing_score_multiplier(category_id: String, matched: bool, context: Dictionary = {}) -> Dictionary:
-	return _blessing_rack.get_score_xmult(category_id, matched, context)
+	return {
+		"total": 1.0,
+		"sources": []
+	}
 
 func get_curse_score_multiplier(category_id: String, matched: bool, context: Dictionary = {}) -> Dictionary:
-	return _curse_rack.get_score_xmult(category_id, matched, context)
+	return {
+		"total": 1.0,
+		"sources": []
+	}
 
 func get_special_rule_score_bonus(category_id: String, matched: bool, context: Dictionary = {}) -> Dictionary:
 	if not matched:
@@ -1348,31 +1984,9 @@ func get_special_rule_score_mult_bonus(category_id: String, matched: bool, conte
 	}
 
 func get_special_rule_score_multiplier(category_id: String, matched: bool, context: Dictionary = {}) -> Dictionary:
-	if not matched:
-		return {
-			"total": 1.0,
-			"sources": []
-		}
-	var special_rule: Dictionary = get_special_round_rule()
-	if special_rule.is_empty():
-		return {
-			"total": 1.0,
-			"sources": []
-		}
-	var multiplier: float = ScoringModifierRulesClass.get_x_multiplier(special_rule, category_id, matched, context)
-	if absf(multiplier - 1.0) <= 0.001:
-		return {
-			"total": 1.0,
-			"sources": []
-		}
 	return {
-		"total": multiplier,
-		"sources": [{
-			"source_type": "special_rule",
-			"id": str(special_rule.get("id", "")),
-			"label": str(special_rule.get("label", Localization.text("ui.run.special_rule.fallback", "Boss Rule"))),
-			"multiplier": multiplier
-		}]
+		"total": 1.0,
+		"sources": []
 	}
 
 func get_modifier_context() -> Dictionary:
@@ -1382,6 +1996,16 @@ func get_modifier_context() -> Dictionary:
 	context["rolls_per_turn"] = get_rolls_per_turn()
 	context["categories_remaining"] = get_remaining_category_count()
 	context["categories_used"] = get_used_category_count()
+	context["round_target_met"] = is_enemy_defeated()
+	context["enemy_defeated"] = is_enemy_defeated()
+	context["enemy_hp_max"] = enemy_hp_max
+	context["enemy_hp_current"] = enemy_hp_current
+	context["enemy_overkill_damage"] = enemy_overkill_damage
+	context["current_round_score"] = round_score
+	context["previous_score_exists"] = not last_resolution.is_empty()
+	context["previous_score_chips"] = int(last_resolution.get("chips", 0))
+	context["previous_score_mult"] = int(last_resolution.get("mult", 1))
+	context["previous_score_category_id"] = str(last_resolution.get("category_id", ""))
 	context["held_count"] = 0
 	var active_even_count: int = 0
 	var active_odd_count: int = 0
@@ -1649,12 +2273,16 @@ func _build_reward_event_choices(special_dice_catalog: Array, relic_catalog: Arr
 			}, "{label} rejoint ton sac gratuitement."),
 			"effect_kind": "gain_die",
 			"special_die_id": str(die_definition.get("id", "")),
+			"preview_title": die_label,
+			"preview_body": _build_event_die_preview_body(die_definition),
 			"weight": max(1.0, float(die_definition.get("weight", 1.0)))
 		})
 	var unowned_relics: Array = []
 	if not is_relic_rack_full():
 		for relic_definition in relic_catalog:
 			if relic_definition is not Dictionary:
+				continue
+			if str(relic_definition.get("shop_exclusive", "")) != "":
 				continue
 			var relic_id: String = str(relic_definition.get("id", ""))
 			if relic_id == "" or _relic_rack.has_relic(relic_id):
@@ -1681,6 +2309,8 @@ func _build_reward_event_choices(special_dice_catalog: Array, relic_catalog: Arr
 				}, "{label} rejoint tes charmes gratuitement."),
 				"effect_kind": "gain_relic",
 				"relic_id": str(relic_definition.get("id", "")),
+				"preview_title": relic_label,
+				"preview_body": str(relic_definition.get("description", "")),
 				"weight": max(1.0, float(relic_definition.get("weight", 1.0)))
 			})
 	var offer_bonus_max: int = int(blueprint.get("shop_offer_bonus_max", 2))
@@ -1764,7 +2394,12 @@ func _build_house_deal_choices(deal_catalog: Array, blessing_catalog: Array, cur
 			"blessing_id": str(selected_deal.get("blessing_id", "")),
 			"curse_id": str(selected_deal.get("curse_id", "")),
 			"blessing_label": str(selected_deal.get("blessing_label", "")),
-			"curse_label": str(selected_deal.get("curse_label", ""))
+			"curse_label": str(selected_deal.get("curse_label", "")),
+			"preview_title": str(selected_deal.get("label", Localization.text("ui.event.choice_fallback", "Choice"))),
+			"preview_body": _build_house_deal_preview_body(
+				_find_record_by_id(blessing_catalog, str(selected_deal.get("blessing_id", ""))),
+				_find_record_by_id(curse_catalog, str(selected_deal.get("curse_id", "")))
+			)
 		})
 	for sheet_surgery_choice in _build_sheet_surgery_choices(rng, 2):
 		choices.append(sheet_surgery_choice)
@@ -1790,7 +2425,7 @@ func _build_sheet_surgery_choices(rng: RandomNumberGenerator, desired_count: int
 			"description": Localization.text("event.house_deal.choice.stack_triplets.description", "Choose one score line. It becomes another 3 of a Kind for future rounds."),
 			"effect_kind": "replace_sheet_slot",
 			"new_category_id": "three_of_a_kind",
-			"weight": 3
+			"weight": 2
 		},
 		{
 			"id": "stack_quads",
@@ -1806,7 +2441,7 @@ func _build_sheet_surgery_choices(rng: RandomNumberGenerator, desired_count: int
 			"description": Localization.text("event.house_deal.choice.bend_the_house.description", "Choose one score line. It becomes another Full House for future rounds."),
 			"effect_kind": "replace_sheet_slot",
 			"new_category_id": "full_house",
-			"weight": 3
+			"weight": 2
 		},
 		{
 			"id": "cut_the_run",
@@ -1815,6 +2450,22 @@ func _build_sheet_surgery_choices(rng: RandomNumberGenerator, desired_count: int
 			"effect_kind": "replace_sheet_slot",
 			"new_category_id": "sequence_of_five",
 			"weight": 2
+		},
+		{
+			"id": "load_the_chance",
+			"label": Localization.text("event.house_deal.choice.load_the_chance.label", "Load the Chance"),
+			"description": Localization.text("event.house_deal.choice.load_the_chance.description", "Choose one score line. It becomes another Chance line for future rounds."),
+			"effect_kind": "replace_sheet_slot",
+			"new_category_id": "chance",
+			"weight": 1
+		},
+		{
+			"id": "crown_the_jackpot",
+			"label": Localization.text("event.house_deal.choice.crown_the_jackpot.label", "Crown the Jackpot"),
+			"description": Localization.text("event.house_deal.choice.crown_the_jackpot.description", "Choose one score line. It becomes another Five of a Kind for future rounds."),
+			"effect_kind": "replace_sheet_slot",
+			"new_category_id": "five_of_a_kind",
+			"weight": 1
 		}
 	]
 	if surgical_choices.is_empty():
@@ -1845,6 +2496,48 @@ func _pick_distinct_house_deals(records: Array, count: int, rng: RandomNumberGen
 			filtered_pool.append(record)
 		pool = filtered_pool
 	return picked
+
+func _build_event_die_preview_body(die_definition: Dictionary) -> String:
+	var lines: Array[String] = []
+	var description: String = str(die_definition.get("description", ""))
+	if description != "":
+		lines.append(description)
+	var die_label: String = str(die_definition.get("label", Localization.text("common.special_die", "Special Die")))
+	var faces: String = _format_event_faces(die_definition.get("faces", []))
+	if faces != "":
+		lines.append(Localization.textf("ui.dice.faces_tooltip", {
+			"label": die_label,
+			"faces": faces
+		}, "{label} faces: {faces}"))
+	return "\n".join(lines)
+
+func _build_house_deal_preview_body(blessing_data: Dictionary, curse_data: Dictionary) -> String:
+	var lines: Array[String] = []
+	if not blessing_data.is_empty():
+		lines.append("%s: %s" % [
+			Localization.text("common.blessing", "Blessing"),
+			str(blessing_data.get("label", Localization.text("common.blessing", "Blessing")))
+		])
+		var blessing_description: String = str(blessing_data.get("description", ""))
+		if blessing_description != "":
+			lines.append(blessing_description)
+	if not curse_data.is_empty():
+		if not lines.is_empty():
+			lines.append("")
+		lines.append("%s: %s" % [
+			Localization.text("common.curse", "Curse"),
+			str(curse_data.get("label", Localization.text("common.curse", "Curse")))
+		])
+		var curse_description: String = str(curse_data.get("description", ""))
+		if curse_description != "":
+			lines.append(curse_description)
+	return "\n".join(lines)
+
+func _format_event_faces(values: Array) -> String:
+	var parts: Array[String] = []
+	for value in values:
+		parts.append(str(int(value)))
+	return " ".join(parts)
 
 func _pick_weighted_record(records: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var picked_records: Array = _pick_weighted_records(records, 1, rng)
@@ -2018,11 +2711,8 @@ func _finalize_reserve_swap(swap: Dictionary, active_index: int, rng: RandomNumb
 
 func _build_round_reward() -> Dictionary:
 	var unused: int = get_remaining_category_count()
-	var surplus_score: int = max(0, round_score - round_target)
-	var vip_ratio: float = clampf(float(blueprint.get("surplus_vip_target_ratio", 0.25)), 0.05, 2.0)
-	var vip_step: int = max(1, int(ceili(float(round_target) * vip_ratio)))
-	var vip_cap: int = max(0, int(blueprint.get("surplus_vip_cap", 3)))
-	var vip_reward: int = min(vip_cap, int(surplus_score / vip_step))
+	var vip_progress: Dictionary = _build_vip_progress_preview()
+	var overkill_hooks: Dictionary = _build_overkill_reward_hooks(vip_progress)
 	var base_reward: int = int(blueprint.get("round_clear_reward_base", 4))
 	var reward_step: int = int(blueprint.get("round_clear_reward_round_step", 0))
 	var reward_step_every: int = max(1, int(blueprint.get("round_clear_reward_round_step_every", 1)))
@@ -2049,7 +2739,11 @@ func _build_round_reward() -> Dictionary:
 		if unused >= threshold:
 			blessing_gold_delta += int(blessing_data.get("value", 0))
 	var curse_gold_delta: int = _curse_rack.get_reward_gold_delta()
-	var total_gold: int = max(0, base_reward + bonus + blessing_gold_delta + curse_gold_delta)
+	var overkill_bonus_gold: int = int(overkill_hooks.get("gold_bonus", 0))
+	var overkill_bonus_vip: int = int(overkill_hooks.get("vip_bonus", 0))
+	var base_vip_tokens: int = int(vip_progress.get("vip_tokens", 0))
+	var total_gold: int = max(0, base_reward + bonus + blessing_gold_delta + curse_gold_delta + overkill_bonus_gold)
+	var total_vip_tokens: int = max(0, base_vip_tokens + overkill_bonus_vip)
 	return {
 		"round_number": round_number,
 		"unused_categories": unused,
@@ -2057,12 +2751,120 @@ func _build_round_reward() -> Dictionary:
 		"bonus_gold": bonus,
 		"blessing_gold_delta": blessing_gold_delta,
 		"curse_gold_delta": curse_gold_delta,
+		"overkill_bonus_gold": overkill_bonus_gold,
+		"overkill_bonus_vip": overkill_bonus_vip,
+		"overkill_sources": overkill_hooks.get("sources", []).duplicate(true),
 		"gold": total_gold,
 		"tier": tier,
+		"surplus_score": int(vip_progress.get("surplus_score", 0)),
+		"vip_step_score": int(vip_progress.get("vip_step_score", 0)),
+		"vip_cap": int(vip_progress.get("vip_cap", 0)),
+		"vip_threshold_scores": vip_progress.get("threshold_scores", []).duplicate(true),
+		"next_vip_threshold_score": int(vip_progress.get("next_threshold_score", 0)),
+		"base_vip_tokens": base_vip_tokens,
+		"vip_tokens": total_vip_tokens
+	}
+
+func _build_vip_progress_preview() -> Dictionary:
+	var surplus_score: int = enemy_overkill_damage
+	var vip_ratio: float = clampf(float(blueprint.get("surplus_vip_target_ratio", 0.25)), 0.05, 2.0)
+	var vip_step: int = max(1, int(ceili(float(round_target) * vip_ratio)))
+	var vip_cap: int = max(0, int(blueprint.get("surplus_vip_cap", 3)))
+	var vip_reward: int = min(vip_cap, int(surplus_score / vip_step))
+	var threshold_scores: Array = []
+	for threshold_index in range(vip_cap):
+		threshold_scores.append((threshold_index + 1) * vip_step)
+	var next_threshold_score: int = 0
+	if vip_reward < vip_cap:
+		next_threshold_score = (vip_reward + 1) * vip_step
+	return {
 		"surplus_score": surplus_score,
 		"vip_step_score": vip_step,
-		"vip_tokens": vip_reward
+		"vip_cap": vip_cap,
+		"vip_tokens": vip_reward,
+		"threshold_scores": threshold_scores,
+		"next_threshold_score": next_threshold_score
 	}
+
+func _build_overkill_reward_hooks(vip_progress: Dictionary) -> Dictionary:
+	var overkill_damage: int = int(vip_progress.get("surplus_score", 0))
+	var vip_steps: int = int(vip_progress.get("vip_tokens", 0))
+	if overkill_damage <= 0:
+		return {
+			"gold_bonus": 0,
+			"vip_bonus": 0,
+			"sources": []
+		}
+	var sources: Array = []
+	var gold_bonus: int = 0
+	var vip_bonus: int = 0
+	var hook_specs: Array = [
+		{"effect_kind": "overkill_gold_if_any", "reward_kind": "gold", "mode": "flat"},
+		{"effect_kind": "overkill_gold_per_vip_step", "reward_kind": "gold", "mode": "per_vip_step"},
+		{"effect_kind": "overkill_vip_if_any", "reward_kind": "vip", "mode": "flat"},
+		{"effect_kind": "overkill_vip_per_vip_step", "reward_kind": "vip", "mode": "per_vip_step"}
+	]
+	for hook_spec in hook_specs:
+		var effect_kind: String = str(hook_spec.get("effect_kind", ""))
+		var reward_kind: String = str(hook_spec.get("reward_kind", "gold"))
+		var mode: String = str(hook_spec.get("mode", "flat"))
+		var relic_records: Array = _evaluate_overkill_reward_records("relic", _relic_rack.get_effect_records(effect_kind), effect_kind, reward_kind, mode, overkill_damage, vip_steps)
+		var blessing_records: Array = _evaluate_overkill_reward_records("blessing", _blessing_rack.get_effect_records(effect_kind), effect_kind, reward_kind, mode, overkill_damage, vip_steps)
+		for reward_source in relic_records:
+			sources.append(reward_source)
+		for reward_source in blessing_records:
+			sources.append(reward_source)
+	for reward_source in sources:
+		if not (reward_source is Dictionary):
+			continue
+		gold_bonus += int(reward_source.get("gold_bonus", 0))
+		vip_bonus += int(reward_source.get("vip_bonus", 0))
+	return {
+		"gold_bonus": gold_bonus,
+		"vip_bonus": vip_bonus,
+		"sources": sources
+	}
+
+func _evaluate_overkill_reward_records(source_type: String, records: Array, effect_kind: String, reward_kind: String, mode: String, overkill_damage: int, vip_steps: int) -> Array:
+	var resolved: Array = []
+	for record_data in records:
+		if not (record_data is Dictionary):
+			continue
+		var record: Dictionary = record_data
+		if not _matches_overkill_reward_condition(record, overkill_damage, vip_steps):
+			continue
+		var value: int = max(0, int(record.get("value", 0)))
+		if value <= 0:
+			continue
+		var amount: int = value
+		if mode == "per_vip_step":
+			amount *= vip_steps
+		if amount <= 0:
+			continue
+		resolved.append({
+			"source_type": source_type,
+			"id": str(record.get("id", "")),
+			"label": str(record.get("label", Localization.text("common.relic", "Charm") if source_type == "relic" else Localization.text("common.blessing", "Blessing"))),
+			"effect_kind": effect_kind,
+			"gold_bonus": amount if reward_kind == "gold" else 0,
+			"vip_bonus": amount if reward_kind == "vip" else 0
+		})
+	return resolved
+
+func _matches_overkill_reward_condition(record: Dictionary, overkill_damage: int, vip_steps: int) -> bool:
+	if overkill_damage <= 0:
+		return false
+	if record.has("min_vip_steps") and vip_steps < int(record.get("min_vip_steps", 0)):
+		return false
+	if record.has("max_vip_steps") and vip_steps > int(record.get("max_vip_steps", vip_steps)):
+		return false
+	if record.has("min_overkill_damage") and overkill_damage < int(record.get("min_overkill_damage", 0)):
+		return false
+	if record.has("min_overkill_ratio"):
+		var ratio_floor: float = float(record.get("min_overkill_ratio", 0.0))
+		if enemy_hp_max <= 0 or (float(overkill_damage) / float(enemy_hp_max)) < ratio_floor:
+			return false
+	return true
 
 func _reset_active_roll_state() -> void:
 	dice.clear()
@@ -2070,6 +2872,242 @@ func _reset_active_roll_state() -> void:
 	for _index in range(_bag.get_active_count()):
 		dice.append(1)
 		held.append(false)
+
+func _set_current_enemy_for_round(target_round_number: int) -> void:
+	current_enemy = _build_enemy_for_round(target_round_number)
+	enemy_hp_max = int(current_enemy.get("max_hp", _get_round_target(target_round_number)))
+	enemy_hp_current = enemy_hp_max
+	enemy_overkill_damage = 0
+	enemy_healing_received = 0
+	current_enemy["healing_received"] = enemy_healing_received
+
+func _refresh_current_enemy_from_catalog() -> void:
+	if current_enemy.is_empty() or round_number <= 0:
+		return
+	var refreshed_enemy: Dictionary = _build_enemy_for_round(round_number)
+	if refreshed_enemy.is_empty():
+		return
+	current_enemy = refreshed_enemy
+	current_enemy["max_hp"] = enemy_hp_max
+	current_enemy["current_hp"] = enemy_hp_current
+	current_enemy["healing_received"] = enemy_healing_received
+
+func _build_enemy_for_round(target_round_number: int) -> Dictionary:
+	var selected_choice: Dictionary = _get_selected_encounter_choice(target_round_number)
+	if not selected_choice.is_empty():
+		var selected_enemy: Dictionary = _build_enemy_from_encounter_id(str(selected_choice.get("encounter_id", "")), target_round_number)
+		if not selected_enemy.is_empty():
+			return selected_enemy
+	var encounter_pool: Array = _get_encounter_pool_for_round(target_round_number)
+	if not encounter_pool.is_empty():
+		var selection_index: int = posmod(target_round_number - 1, encounter_pool.size())
+		return _build_enemy_from_encounter(encounter_pool[selection_index], target_round_number)
+	return _build_enemy_from_encounter({}, target_round_number)
+
+func _build_enemy_from_encounter_id(encounter_id: String, target_round_number: int) -> Dictionary:
+	return _build_enemy_from_encounter(_find_encounter_by_id(encounter_id), target_round_number)
+
+func _build_enemy_from_encounter(encounter_template: Dictionary, target_round_number: int) -> Dictionary:
+	var hp_target: int = _get_round_target(target_round_number)
+	var selected_enemy: Dictionary = {}
+	if not encounter_template.is_empty():
+		selected_enemy = _copy_dictionary(encounter_template)
+	else:
+		selected_enemy = {
+			"id": "house_brute_%d" % max(1, target_round_number),
+			"label": Localization.text("ui.run.enemy.fallback", "Enemy"),
+			"description": Localization.text("ui.run.enemy.fallback_description", "The house sends another bruiser to the felt."),
+			"tone": "boss" if is_special_round(target_round_number) else "combat",
+			"family": "house",
+			"hp_multiplier": 1.0
+		}
+	var max_hp: int = max(1, int(round(hp_target * max(0.1, float(selected_enemy.get("hp_multiplier", 1.0))))))
+	selected_enemy["round_number"] = target_round_number
+	selected_enemy["max_hp"] = max_hp
+	selected_enemy["current_hp"] = max_hp
+	selected_enemy["is_special_round"] = is_special_round(target_round_number)
+	selected_enemy["cycle_step"] = _get_cycle_step_for_round(target_round_number)
+	selected_enemy["family_label"] = _get_enemy_family_label(str(selected_enemy.get("family", "")))
+	selected_enemy["family_variant"] = _get_enemy_family_variant(selected_enemy)
+	var primary_passive: Dictionary = _get_primary_enemy_passive(selected_enemy)
+	if not primary_passive.is_empty():
+		selected_enemy["primary_passive"] = primary_passive.duplicate(true)
+		selected_enemy["passive_label"] = str(primary_passive.get("label", ""))
+		selected_enemy["passive_description"] = str(primary_passive.get("description", ""))
+		selected_enemy["intent_summary"] = _build_enemy_intent_summary(primary_passive)
+	return selected_enemy
+
+func _get_encounter_pool_for_round(target_round_number: int) -> Array:
+	if encounters.is_empty():
+		return []
+	var desired_tone: String = "combat"
+	if is_special_round(target_round_number):
+		desired_tone = "boss"
+	elif _get_cycle_step_for_round(target_round_number) == max(1, _get_round_cycle_length() - 1):
+		desired_tone = "elite"
+	var filtered: Array = []
+	for encounter_data in encounters:
+		if not (encounter_data is Dictionary):
+			continue
+		if str(encounter_data.get("tone", "combat")) == desired_tone:
+			filtered.append(_copy_dictionary(encounter_data))
+	if filtered.is_empty() and desired_tone == "elite":
+		for encounter_data in encounters:
+			if encounter_data is Dictionary and str(encounter_data.get("tone", "combat")) == "combat":
+				filtered.append(_copy_dictionary(encounter_data))
+	return filtered
+
+func _find_encounter_by_id(encounter_id: String) -> Dictionary:
+	if encounter_id == "":
+		return {}
+	for encounter_data in encounters:
+		if encounter_data is Dictionary and str(encounter_data.get("id", "")) == encounter_id:
+			return _copy_dictionary(encounter_data)
+	return {}
+
+func _ensure_encounter_choices_for_floor(target_round_number: int) -> void:
+	var cycle_length: int = _get_round_cycle_length()
+	var floor_index: int = _get_ante_index(target_round_number)
+	var floor_start_round: int = ((floor_index - 1) * cycle_length) + 1
+	for offset in range(cycle_length):
+		var floor_round_number: int = floor_start_round + offset
+		var round_key: String = str(floor_round_number)
+		if encounter_choice_rows.has(round_key):
+			continue
+		encounter_choice_rows[round_key] = _build_encounter_choice_row(floor_round_number)
+
+func _build_encounter_choice_row(target_round_number: int) -> Array:
+	var encounter_pool: Array = _get_encounter_pool_for_round(target_round_number)
+	var row: Array = []
+	var choice_count: int = 1 if is_special_round(target_round_number) else max(2, min(3, encounter_pool.size()))
+	if encounter_pool.is_empty():
+		row.append({
+			"choice_id": "round_%d_fallback" % target_round_number,
+			"encounter_id": ""
+		})
+		return row
+	var used_ids: Dictionary = {}
+	for choice_index in range(choice_count):
+		var pool_index: int = posmod((target_round_number - 1) + choice_index, encounter_pool.size())
+		var encounter_data: Dictionary = encounter_pool[pool_index]
+		var encounter_id: String = str(encounter_data.get("id", ""))
+		var guard: int = 0
+		while encounter_pool.size() > 1 and encounter_id != "" and used_ids.has(encounter_id) and guard < encounter_pool.size():
+			pool_index = posmod(pool_index + 1, encounter_pool.size())
+			encounter_data = encounter_pool[pool_index]
+			encounter_id = str(encounter_data.get("id", ""))
+			guard += 1
+		if encounter_id != "":
+			used_ids[encounter_id] = true
+		row.append({
+			"choice_id": "round_%d_choice_%d" % [target_round_number, choice_index + 1],
+			"encounter_id": encounter_id
+		})
+	return row
+
+func _get_selected_encounter_choice(target_round_number: int) -> Dictionary:
+	var round_key: String = str(target_round_number)
+	var selected_choice_id: String = str(selected_encounter_choices.get(round_key, ""))
+	if selected_choice_id == "":
+		return {}
+	for choice_data in encounter_choice_rows.get(round_key, []):
+		if choice_data is Dictionary and str(choice_data.get("choice_id", "")) == selected_choice_id:
+			return (choice_data as Dictionary).duplicate(true)
+	return {}
+
+func _select_encounter_choice_for_round(target_round_number: int, desired_choice_id: String = "") -> Dictionary:
+	_ensure_encounter_choices_for_floor(target_round_number)
+	var round_key: String = str(target_round_number)
+	var row_choices: Array = encounter_choice_rows.get(round_key, [])
+	if row_choices.is_empty():
+		selected_encounter_choices.erase(round_key)
+		return {}
+	var selected_choice: Dictionary = {}
+	for choice_data in row_choices:
+		if choice_data is Dictionary and str(choice_data.get("choice_id", "")) == desired_choice_id:
+			selected_choice = (choice_data as Dictionary).duplicate(true)
+			break
+	if selected_choice.is_empty() and row_choices[0] is Dictionary:
+		selected_choice = (row_choices[0] as Dictionary).duplicate(true)
+	if selected_choice.is_empty():
+		selected_encounter_choices.erase(round_key)
+		return {}
+	selected_encounter_choices[round_key] = str(selected_choice.get("choice_id", ""))
+	return selected_choice
+
+func _get_primary_enemy_passive(enemy_data: Dictionary) -> Dictionary:
+	if enemy_data.is_empty():
+		return {}
+	for passive_effect in enemy_data.get("passive_effects", []):
+		if passive_effect is Dictionary:
+			return (passive_effect as Dictionary).duplicate(true)
+	return {}
+
+func _get_enemy_family_label(family: String) -> String:
+	var normalized_family: String = family.strip_edges()
+	if normalized_family == "":
+		return Localization.text("ui.enemy.family.house", "House")
+	return Localization.text("ui.enemy.family.%s" % normalized_family, normalized_family.capitalize())
+
+func _get_enemy_family_variant(enemy_data: Dictionary) -> String:
+	var family: String = str(enemy_data.get("family", ""))
+	match family:
+		"boss":
+			return "danger"
+		"enforcer":
+			return "danger"
+		"dealer":
+			return "accent"
+		"runner":
+			return "table"
+		"scavenger":
+			return "gold"
+		_:
+			if str(enemy_data.get("tone", "combat")) == "elite":
+				return "accent"
+			return "inset"
+
+func _build_enemy_intent_summary(passive_effect: Dictionary) -> String:
+	if passive_effect.is_empty():
+		return ""
+	var effect_kind: String = str(passive_effect.get("effect_kind", ""))
+	match effect_kind:
+		"armor_per_score":
+			return Localization.textf("ui.enemy.intent.armor_per_score", {
+				"value": int(passive_effect.get("value", 0))
+			}, "Blocks {value} from every hit.")
+		"armor_on_repeat_line":
+			return Localization.textf("ui.enemy.intent.armor_on_repeat_line", {
+				"value": int(passive_effect.get("value", 0))
+			}, "Blocks {value} when you repeat a line.")
+		"heal_on_miss":
+			return Localization.textf("ui.enemy.intent.heal_on_miss", {
+				"value": int(passive_effect.get("value", 0))
+			}, "Heals {value} when you miss.")
+		"heal_on_low_hit":
+			return Localization.textf("ui.enemy.intent.heal_on_low_hit", {
+				"value": int(passive_effect.get("value", 0)),
+				"threshold": int(passive_effect.get("threshold", 0))
+			}, "Heals {value} after hits up to {threshold}.")
+		"heal_on_repeat_line":
+			return Localization.textf("ui.enemy.intent.heal_on_repeat_line", {
+				"value": int(passive_effect.get("value", 0))
+			}, "Heals {value} when you repeat a line.")
+		_:
+			return str(passive_effect.get("description", ""))
+
+func _get_round_cycle_length() -> int:
+	return max(1, int(blueprint.get("special_round_interval", 4)))
+
+func _get_cycle_step_for_round(target_round_number: int) -> int:
+	var cycle_length: int = _get_round_cycle_length()
+	var clamped_round_number: int = max(1, target_round_number)
+	return ((clamped_round_number - 1) % cycle_length) + 1
+
+func _get_ante_index(target_round_number: int) -> int:
+	var cycle_length: int = _get_round_cycle_length()
+	var clamped_round_number: int = max(1, target_round_number)
+	return int((clamped_round_number - 1) / cycle_length) + 1
 
 func _get_round_target(target_round_number: int) -> int:
 	var curve: Array = blueprint.get("round_target_curve", [])
@@ -2157,9 +3195,17 @@ func _sanitize_loaded_state() -> void:
 	_shop_family_relic_bias = clampi(_shop_family_relic_bias, 0, int(blueprint.get("shop_family_weight_bonus_max", 2)))
 	_shop_family_upgrade_bias = clampi(_shop_family_upgrade_bias, 0, int(blueprint.get("shop_family_weight_bonus_max", 2)))
 	vip_tokens = max(0, vip_tokens)
+	category_play_counts = _normalize_category_play_counts(category_play_counts)
 	_shop_rerolls_this_visit = max(0, _shop_rerolls_this_visit)
 	sheet_categories = _normalize_sheet_categories(sheet_categories)
 	_migrate_filled_entries_to_sheet_slots()
+	encounter_choice_rows = _normalize_encounter_choice_rows(encounter_choice_rows)
+	selected_encounter_choices = _normalize_string_dictionary(selected_encounter_choices)
+	if round_number == 0 and not _route.has_available_room_kind("next_round"):
+		_route.setup_pre_run()
+	if round_number > 0:
+		_ensure_encounter_choices_for_floor(round_number)
+		_select_encounter_choice_for_round(round_number, str(selected_encounter_choices.get(str(round_number), "")))
 	var active_count: int = _bag.get_active_count()
 	while dice.size() < active_count:
 		dice.append(1)
@@ -2169,8 +3215,21 @@ func _sanitize_loaded_state() -> void:
 		dice.remove_at(dice.size() - 1)
 	while held.size() > active_count:
 		held.remove_at(held.size() - 1)
-	if round_state == "cash_out" and round_score < round_target:
-		round_state = "playing"
+	if enemy_hp_max <= 0:
+		enemy_hp_max = max(0, round_target)
+	if current_enemy.is_empty() and round_number > 0:
+		current_enemy = _build_enemy_for_round(round_number)
+	if enemy_hp_current <= 0 and enemy_hp_max > 0 and round_score < enemy_hp_max:
+		enemy_hp_current = max(0, enemy_hp_max - min(round_score, enemy_hp_max))
+	if enemy_hp_current > enemy_hp_max:
+		enemy_hp_current = enemy_hp_max
+	enemy_overkill_damage = max(0, round_score - (enemy_hp_max + enemy_healing_received))
+	if not current_enemy.is_empty():
+		current_enemy["max_hp"] = enemy_hp_max
+		current_enemy["current_hp"] = enemy_hp_current
+		current_enemy["healing_received"] = enemy_healing_received
+	if round_state == "cash_out":
+		round_state = "between_rounds" if is_enemy_defeated() else "playing"
 	var current_room_kind: String = _route.get_current_room_kind()
 	if current_room_kind != "shop":
 		_shop_relic_sale_active = false
@@ -2292,9 +3351,17 @@ func _normalize_special_round_rules(values) -> Array:
 	var normalized: Array = []
 	for value in source:
 		if value is Dictionary:
-			var rule_data: Dictionary = Localization.localize_record((value as Dictionary).duplicate(true))
+			var rule_data: Dictionary = CategoryAliasesClass.normalize_scoring_definition(Localization.localize_record((value as Dictionary).duplicate(true)))
 			rule_data["min_cycle"] = max(1, int(rule_data.get("min_cycle", 1)))
 			normalized.append(rule_data)
+	return normalized
+
+func _normalize_encounters(values) -> Array:
+	var source: Array = _copy_array(values)
+	var normalized: Array = []
+	for value in source:
+		if value is Dictionary:
+			normalized.append(Localization.localize_record((value as Dictionary).duplicate(true)))
 	return normalized
 
 func _normalize_sheet_categories(values: Array) -> Array:
@@ -2324,6 +3391,49 @@ func _normalize_category_resolution(value: Dictionary) -> Dictionary:
 		normalized["category_id"] = CategoryAliasesClass.normalize_category_id(str(normalized.get("category_id", "")))
 	if normalized.has("slot_id"):
 		normalized["slot_id"] = str(normalized.get("slot_id", ""))
+	return normalized
+
+func _normalize_category_play_counts(value) -> Dictionary:
+	var source: Dictionary = _copy_dictionary(value)
+	var normalized: Dictionary = {}
+	for category_key in source.keys():
+		var normalized_key: String = CategoryAliasesClass.normalize_category_id(str(category_key))
+		if normalized_key == "":
+			continue
+		normalized[normalized_key] = max(0, int(source[category_key]))
+	return normalized
+
+func _normalize_encounter_choice_rows(value) -> Dictionary:
+	var source: Dictionary = _copy_dictionary(value)
+	var normalized: Dictionary = {}
+	for raw_round_key in source.keys():
+		var round_key: String = str(raw_round_key)
+		var row_choices: Array = []
+		for choice_data in source[raw_round_key]:
+			if choice_data is not Dictionary:
+				continue
+			var choice_record: Dictionary = choice_data
+			var choice_id: String = str(choice_record.get("choice_id", ""))
+			var encounter_id: String = str(choice_record.get("encounter_id", ""))
+			if choice_id == "":
+				continue
+			row_choices.append({
+				"choice_id": choice_id,
+				"encounter_id": encounter_id
+			})
+		if not row_choices.is_empty():
+			normalized[round_key] = row_choices
+	return normalized
+
+func _normalize_string_dictionary(value) -> Dictionary:
+	var source: Dictionary = _copy_dictionary(value)
+	var normalized: Dictionary = {}
+	for raw_key in source.keys():
+		var dictionary_key: String = str(raw_key)
+		var dictionary_value: String = str(source[raw_key])
+		if dictionary_key == "" or dictionary_value == "":
+			continue
+		normalized[dictionary_key] = dictionary_value
 	return normalized
 
 func _normalize_int_array(values: Array) -> Array[int]:

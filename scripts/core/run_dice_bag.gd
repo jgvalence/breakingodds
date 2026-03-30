@@ -17,6 +17,46 @@ func reset(starting_pool_size: int) -> void:
 	for _index in range(starting_pool_size):
 		add_die_to_pool(_build_standard_die())
 
+func reset_round_charges() -> void:
+	for index in range(dice_pool.size()):
+		dice_pool[index] = _apply_runtime_presentation(_localize_die_record(_reset_round_charge_state(dice_pool[index])))
+
+func consume_retrigger_charge(die_id: String) -> bool:
+	if die_id == "":
+		return false
+	var die_index: int = _find_die_index(die_id)
+	if die_index < 0:
+		return false
+	var die_data: Dictionary = dice_pool[die_index].duplicate(true)
+	var charges_per_round: int = int(die_data.get("retrigger_charges_per_round", 0))
+	if charges_per_round <= 0:
+		return false
+	var charges_remaining: int = int(die_data.get("retrigger_charges_remaining", charges_per_round))
+	if charges_remaining <= 0:
+		return false
+	die_data["retrigger_charges_remaining"] = charges_remaining - 1
+	dice_pool[die_index] = _apply_runtime_presentation(_localize_die_record(die_data))
+	return true
+
+func consume_burnout_activation(die_id: String) -> bool:
+	if die_id == "":
+		return false
+	var die_index: int = _find_die_index(die_id)
+	if die_index < 0:
+		return false
+	var die_data: Dictionary = dice_pool[die_index].duplicate(true)
+	var burnout_total: int = int(die_data.get("burnout_activations", 0))
+	if burnout_total <= 0:
+		return false
+	var burnout_remaining: int = int(die_data.get("burnout_activations_remaining", burnout_total))
+	if burnout_remaining <= 0:
+		return false
+	burnout_remaining -= 1
+	die_data["burnout_activations_remaining"] = burnout_remaining
+	die_data["burned_out"] = burnout_remaining <= 0
+	dice_pool[die_index] = _apply_runtime_presentation(_localize_die_record(die_data))
+	return true
+
 func has_enough_dice(active_target: int) -> bool:
 	return dice_pool.size() >= active_target
 
@@ -78,12 +118,7 @@ func load_from_save(data: Dictionary) -> void:
 
 func refresh_localized_strings() -> void:
 	for index in range(dice_pool.size()):
-		var die_data: Dictionary = dice_pool[index].duplicate(true)
-		if str(die_data.get("type", "")) == "standard":
-			die_data["label"] = Localization.text("common.standard_die", "Standard")
-		else:
-			die_data = Localization.localize_record(die_data)
-		dice_pool[index] = die_data
+		dice_pool[index] = _apply_runtime_presentation(_localize_die_record(_normalize_runtime_state(dice_pool[index])))
 
 func draw_active_dice(active_target: int) -> void:
 	active_dice_ids.clear()
@@ -129,6 +164,8 @@ func get_active_score_bonus(category_id: String, matched: bool, context: Diction
 	var total: int = 0
 	var sources: Array = []
 	for die_data in get_active_dice():
+		if bool(die_data.get("burned_out", false)):
+			continue
 		var die_bonus: int = ScoringModifierRulesClass.get_additive_bonus(die_data, category_id, matched, modifier_context)
 		if die_bonus != 0:
 			sources.append({
@@ -155,6 +192,8 @@ func get_active_score_mult_bonus(category_id: String, matched: bool, context: Di
 	var total: int = 0
 	var sources: Array = []
 	for die_data in get_active_dice():
+		if bool(die_data.get("burned_out", false)):
+			continue
 		var die_mult_bonus: int = ScoringModifierRulesClass.get_mult_bonus(die_data, category_id, matched, modifier_context)
 		if die_mult_bonus != 0:
 			sources.append({
@@ -170,32 +209,15 @@ func get_active_score_mult_bonus(category_id: String, matched: bool, context: Di
 	}
 
 func get_active_score_multiplier(category_id: String, matched: bool, context: Dictionary = {}) -> Dictionary:
-	return get_active_score_xmult(category_id, matched, context)
+	return {
+		"total": 1.0,
+		"sources": []
+	}
 
 func get_active_score_xmult(category_id: String, matched: bool, context: Dictionary = {}) -> Dictionary:
-	if not matched:
-		return {
-			"total": 1.0,
-			"sources": []
-		}
-	var modifier_context: Dictionary = build_modifier_context()
-	for key in context.keys():
-		modifier_context[key] = context[key]
-	var total_multiplier: float = 1.0
-	var sources: Array = []
-	for die_data in get_active_dice():
-		var die_multiplier: float = ScoringModifierRulesClass.get_x_multiplier(die_data, category_id, matched, modifier_context)
-		if absf(die_multiplier - 1.0) > 0.001:
-			sources.append({
-				"source_type": "die",
-				"id": str(die_data.get("id", "")),
-				"label": str(die_data.get("label", Localization.text("common.die", "Die"))),
-				"multiplier": die_multiplier
-			})
-			total_multiplier *= die_multiplier
 	return {
-		"total": total_multiplier,
-		"sources": sources
+		"total": 1.0,
+		"sources": []
 	}
 
 func build_modifier_context() -> Dictionary:
@@ -357,6 +379,38 @@ func replace_die_faces(die_id: String, new_faces: Array) -> Dictionary:
 		"die": dice_pool[die_index].duplicate(true)
 	}
 
+func can_apply_edition(die_id: String, edition_kind: String) -> bool:
+	if die_id == "" or edition_kind == "":
+		return false
+	for die_data in dice_pool:
+		if str(die_data.get("id", "")) != die_id:
+			continue
+		return not _get_edition_kinds(die_data).has(edition_kind)
+	return false
+
+func apply_edition(die_id: String, edition_data: Dictionary) -> Dictionary:
+	var edition_kind: String = str(edition_data.get("edition_kind", ""))
+	if not can_apply_edition(die_id, edition_kind):
+		return {}
+	var die_index: int = _find_die_index(die_id)
+	if die_index < 0:
+		return {}
+	var die_data: Dictionary = dice_pool[die_index].duplicate(true)
+	var edition_kinds: Array = _get_edition_kinds(die_data)
+	edition_kinds.append(edition_kind)
+	die_data["edition_kinds"] = edition_kinds
+	die_data["flat_bonus"] = int(die_data.get("flat_bonus", 0)) + int(edition_data.get("flat_bonus", 0))
+	die_data["mult_bonus"] = int(die_data.get("mult_bonus", 0)) + int(edition_data.get("mult_bonus", 0))
+	die_data["mult_bonus"] += CategoryAliasesClass.multiplier_to_mult_bonus(float(edition_data.get("matched_multiplier", 1.0)))
+	die_data = _apply_runtime_presentation(_localize_die_record(die_data))
+	dice_pool[die_index] = die_data
+	return {
+		"die_id": die_id,
+		"die_label": str(die_data.get("label", Localization.text("common.die", "Die"))),
+		"edition_kind": edition_kind,
+		"edition_label": _edition_label(edition_kind)
+	}
+
 func get_die_by_id(die_id: String) -> Dictionary:
 	var die_index: int = _find_die_index(die_id)
 	if die_index < 0:
@@ -418,9 +472,8 @@ func _normalize_die_definition(die_definition: Dictionary) -> Dictionary:
 	die_data["is_modified"] = bool(die_data.get("is_modified", false))
 	if not die_data.has("tags"):
 		die_data["tags"] = []
-	if str(die_data.get("type", "")) != "standard":
-		die_data = Localization.localize_record(die_data)
-	return die_data
+	die_data = _normalize_runtime_state(die_data)
+	return _apply_runtime_presentation(_localize_die_record(die_data))
 
 func _refresh_special_die_definition(source_definition: Dictionary) -> Dictionary:
 	var template_id: String = _resolve_special_die_template_id(source_definition)
@@ -432,6 +485,8 @@ func _refresh_special_die_definition(source_definition: Dictionary) -> Dictionar
 		fallback_definition["template_id"] = template_id
 		return fallback_definition
 	var resolved_definition: Dictionary = latest_definition.duplicate(true)
+	for key in source_definition.keys():
+		resolved_definition[key] = source_definition[key]
 	resolved_definition["template_id"] = template_id
 	resolved_definition["id"] = str(source_definition.get("id", template_id))
 	resolved_definition["faces"] = _normalize_faces(source_definition.get("faces", resolved_definition.get("faces", [])))
@@ -509,3 +564,94 @@ func _count_modified_dice(dice_list: Array) -> int:
 		if bool(die_data.get("is_modified", false)):
 			total += 1
 	return total
+
+func _localize_die_record(die_data: Dictionary) -> Dictionary:
+	var localized: Dictionary = die_data.duplicate(true)
+	if str(localized.get("type", "")) == "standard":
+		localized["label"] = Localization.text("common.standard_die", "Standard")
+	else:
+		localized = Localization.localize_record(localized)
+	return localized
+
+func _get_edition_kinds(die_data: Dictionary) -> Array:
+	var kinds: Array = []
+	for edition_kind in die_data.get("edition_kinds", []):
+		var normalized_kind: String = str(edition_kind)
+		if normalized_kind != "" and not kinds.has(normalized_kind):
+			kinds.append(normalized_kind)
+	return kinds
+
+func _apply_runtime_presentation(die_data: Dictionary) -> Dictionary:
+	var presented: Dictionary = die_data.duplicate(true)
+	var edition_kinds: Array = _get_edition_kinds(presented)
+	var description: String = str(presented.get("description", ""))
+	var extra_lines: Array[String] = []
+	if not edition_kinds.is_empty():
+		var edition_labels: Array[String] = []
+		for edition_kind in edition_kinds:
+			edition_labels.append(_edition_label(str(edition_kind)))
+		var edition_suffix: String = " [%s]" % ", ".join(edition_labels)
+		presented["label"] = "%s%s" % [str(presented.get("label", Localization.text("common.die", "Die"))), edition_suffix]
+		extra_lines.append(Localization.textf("ui.edition.list", {
+			"editions": ", ".join(edition_labels)
+		}, "Editions: {editions}"))
+	var charges_per_round: int = int(presented.get("retrigger_charges_per_round", 0))
+	if charges_per_round > 0:
+		extra_lines.append(Localization.textf("ui.runtime.charge_line", {
+			"current": int(presented.get("retrigger_charges_remaining", charges_per_round)),
+			"max": charges_per_round
+		}, "Charges {current}/{max}"))
+	var burnout_total: int = int(presented.get("burnout_activations", 0))
+	if bool(presented.get("burned_out", false)):
+		extra_lines.append(Localization.text("ui.runtime.burned_out", "Burned out"))
+	elif burnout_total > 0:
+		extra_lines.append(Localization.textf("ui.runtime.fuse_line", {
+			"current": int(presented.get("burnout_activations_remaining", burnout_total)),
+			"max": burnout_total
+		}, "Fuse {current}/{max}"))
+	if extra_lines.is_empty():
+		return presented
+	presented["description"] = "\n".join(extra_lines) if description == "" else "%s\n%s" % [description, "\n".join(extra_lines)]
+	return presented
+
+func _normalize_runtime_state(record: Dictionary, reset_to_full: bool = false) -> Dictionary:
+	var normalized: Dictionary = record.duplicate(true)
+	var charges_per_round: int = max(0, int(normalized.get("retrigger_charges_per_round", 0)))
+	if charges_per_round <= 0:
+		normalized.erase("retrigger_charges_remaining")
+	else:
+		if reset_to_full:
+			normalized["retrigger_charges_remaining"] = charges_per_round
+		else:
+			normalized["retrigger_charges_remaining"] = clampi(int(normalized.get("retrigger_charges_remaining", charges_per_round)), 0, charges_per_round)
+	var burnout_total: int = max(0, int(normalized.get("burnout_activations", 0)))
+	if burnout_total <= 0:
+		normalized.erase("burnout_activations_remaining")
+		normalized.erase("burned_out")
+	else:
+		if reset_to_full:
+			normalized["burnout_activations_remaining"] = burnout_total
+			normalized["burned_out"] = false
+		else:
+			var burnout_remaining: int = clampi(int(normalized.get("burnout_activations_remaining", burnout_total)), 0, burnout_total)
+			normalized["burnout_activations_remaining"] = burnout_remaining
+			normalized["burned_out"] = bool(normalized.get("burned_out", false)) or burnout_remaining <= 0
+	return normalized
+
+func _reset_round_charge_state(record: Dictionary) -> Dictionary:
+	var normalized: Dictionary = _normalize_runtime_state(record)
+	var charges_per_round: int = max(0, int(normalized.get("retrigger_charges_per_round", 0)))
+	if charges_per_round > 0:
+		normalized["retrigger_charges_remaining"] = charges_per_round
+	return normalized
+
+func _edition_label(edition_kind: String) -> String:
+	match edition_kind:
+		"foil":
+			return Localization.text("ui.edition.foil", "Foil")
+		"holo":
+			return Localization.text("ui.edition.holo", "Holo")
+		"prismatic":
+			return Localization.text("ui.edition.prismatic", "Prismatic")
+		_:
+			return edition_kind.capitalize()

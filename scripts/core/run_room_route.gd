@@ -8,6 +8,10 @@ func reset() -> void:
 	rooms.clear()
 	current_room_id = ""
 
+func setup_pre_run() -> void:
+	reset()
+	rooms.append(_build_room("next_round_1", "next_round", "available"))
+
 func setup_cycle(round_number: int, has_event: bool, has_curse: bool = false) -> void:
 	reset()
 	rooms.append(_build_room("round_%d" % round_number, "round", "available"))

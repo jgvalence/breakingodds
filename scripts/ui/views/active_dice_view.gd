@@ -33,7 +33,7 @@ func build(parent: Container) -> void:
 
 	for index in range(5):
 		var die_button := Button.new()
-		die_button.custom_minimum_size = Vector2(0, 206)
+		die_button.custom_minimum_size = Vector2(0, 220)
 		die_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		die_button.clip_contents = true
 		DesignSystem.apply_button_variant(die_button, "dice_card")
@@ -68,32 +68,29 @@ func build(parent: Container) -> void:
 		header.add_child(slot_label)
 
 		var name_label := Label.new()
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		DesignSystem.apply_label_variant(name_label, "kicker")
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		name_label.clip_text = true
+		name_label.max_lines_visible = 1
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		DesignSystem.apply_label_variant(name_label, "small")
 		header.add_child(name_label)
 
 		var value_label := Label.new()
 		value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value_label.add_theme_font_size_override("font_size", 52)
 		DesignSystem.apply_label_variant(value_label, "display")
-		header.add_child(value_label)
-
-		var spacer := Control.new()
-		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.add_child(spacer)
+		box.add_child(value_label)
 
 		var face_widget = DieFaceWidgetClass.new()
 		face_widget.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		face_widget.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		face_widget.custom_minimum_size = Vector2(96, 96)
 		box.add_child(face_widget)
-
-		var bottom_spacer := Control.new()
-		bottom_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		bottom_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.add_child(bottom_spacer)
 
 		var footer_label := Label.new()
 		footer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -102,13 +99,24 @@ func build(parent: Container) -> void:
 		DesignSystem.apply_label_variant(footer_label, "small")
 		box.add_child(footer_label)
 
+		var bonus_label := Label.new()
+		bonus_label.visible = false
+		bonus_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bonus_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bonus_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		bonus_label.z_index = 2
+		bonus_label.add_theme_font_size_override("font_size", 20)
+		DesignSystem.apply_label_variant(bonus_label, "small")
+		die_button.add_child(bonus_label)
+
 		_dice_cards.append({
 			"button": die_button,
 			"slot_label": slot_label,
 			"name_label": name_label,
 			"value_label": value_label,
 			"face_widget": face_widget,
-			"footer_label": footer_label
+			"footer_label": footer_label,
+			"bonus_label": bonus_label
 		})
 
 func update(snapshot: Dictionary) -> void:
@@ -203,15 +211,19 @@ func _apply_snapshot(snapshot: Dictionary, display_values: Array = [], rolling_m
 		var faces_text: String = _format_faces_compact(die_meta.get("faces", []))
 		var is_nonstandard: bool = _is_nonstandard_die(die_meta)
 
-		slot_label.text = "D%d" % (index + 1)
+		slot_label.text = str(index + 1)
 		slot_label.modulate = DesignSystem.get_color("ink", Color("#09090B")) if not is_rolling else DesignSystem.get_color("text", Color.WHITE)
 		name_label.text = die_label
 		name_label.visible = die_label != ""
 		name_label.modulate = DesignSystem.get_color("ink", Color("#09090B")) if not is_rolling else DesignSystem.get_color("text", Color.WHITE)
 		value_label.text = str(value)
-		value_label.modulate = DesignSystem.get_color("accent_soft", Color("#A78BFA")) if is_rolling else DesignSystem.get_color("accent_gold", Color("#FBBF24"))
+		value_label.modulate = DesignSystem.get_color("accent_gold", Color("#FBBF24")) if is_held else (DesignSystem.get_color("accent_soft", Color("#A78BFA")) if is_rolling else DesignSystem.get_color("accent_gold", Color("#FBBF24")))
 		footer_label.text = _build_footer_text(is_held, is_rolling, is_nonstandard, faces_text)
 		footer_label.modulate = DesignSystem.get_color("ink", Color("#09090B")) if is_held else (DesignSystem.get_color("text", Color.WHITE) if is_rolling else Color(0.07, 0.07, 0.09, 0.66))
+		var bonus_label: Label = card["bonus_label"]
+		bonus_label.visible = false
+		bonus_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
+		bonus_label.scale = Vector2.ONE
 
 		face_widget.face_value = value
 		face_widget.face_color = _resolve_face_color(is_held, is_rolling, is_nonstandard)
@@ -247,10 +259,24 @@ func _build_die_title(die_meta: Dictionary) -> String:
 	var faces: Array = die_meta.get("faces", [])
 	var die_type: String = str(die_meta.get("type", "standard"))
 	if die_type != "standard":
-		return str(die_meta.get("label", Localization.text("common.special_die", "Special Die")))
+		return _compact_special_die_title(str(die_meta.get("label", Localization.text("common.special_die", "Special Die"))))
 	if _is_standard_faces(faces):
 		return ""
 	return Localization.text("ui.dice.label.rigged", "Rigged")
+
+func _compact_special_die_title(label: String) -> String:
+	if label == "":
+		return Localization.text("common.special_die", "Special Die")
+	var compact: String = label.strip_edges()
+	if compact.begins_with("De "):
+		compact = compact.substr(3).strip_edges()
+	elif compact.begins_with("Dé "):
+		compact = compact.substr(3).strip_edges()
+	elif compact.ends_with(" Die"):
+		compact = compact.substr(0, compact.length() - 4).strip_edges()
+	if compact == "":
+		return label
+	return compact.substr(0, 1).to_upper() + compact.substr(1)
 
 func _resolve_face_color(is_held: bool, is_rolling: bool, is_nonstandard: bool) -> Color:
 	if is_rolling:
@@ -408,11 +434,6 @@ func _play_source_feedback(snapshot: Dictionary) -> void:
 			var mult_source_id: String = str(source.get("id", ""))
 			if not highlighted_ids.has(mult_source_id):
 				highlighted_ids.append(mult_source_id)
-	for source in resolution.get("xmult_sources", resolution.get("multiplier_sources", [])):
-		if source is Dictionary and str(source.get("source_type", "")) == "die":
-			var source_id: String = str(source.get("id", ""))
-			if not highlighted_ids.has(source_id):
-				highlighted_ids.append(source_id)
 	for index in range(_dice_cards.size()):
 		var die_id: String = _die_id_at(snapshot.get("active_dice", []), index)
 		if die_id == "" or not highlighted_ids.has(die_id):
@@ -420,4 +441,209 @@ func _play_source_feedback(snapshot: Dictionary) -> void:
 		var button: Button = _dice_cards[index]["button"]
 		DesignSystem.play_flash(button, Color(1.0, 0.93, 0.62, 1.0), 0.24)
 		DesignSystem.play_pulse(button, 1.045, 0.24)
+	var per_die_feedback: Dictionary = _build_per_die_bonus_feedback(snapshot, resolution)
+	for die_index in per_die_feedback.keys():
+		var index: int = int(die_index)
+		if index < 0 or index >= _dice_cards.size():
+			continue
+		var feedback: Dictionary = per_die_feedback[die_index]
+		_show_die_bonus_feedback(
+			index,
+			int(feedback.get("chips", 0)),
+			int(feedback.get("mult", 0)),
+			0.05 * float(index)
+		)
 	_last_resolution_signature = resolution_signature
+
+func _build_per_die_bonus_feedback(snapshot: Dictionary, resolution: Dictionary) -> Dictionary:
+	var active_values: Array = snapshot.get("dice", [])
+	if active_values.is_empty():
+		return {}
+	var context: Dictionary = _build_source_context(snapshot)
+	var feedback: Dictionary = {}
+	for source in resolution.get("chip_sources", resolution.get("bonus_sources", [])):
+		if not (source is Dictionary):
+			continue
+		var record: Dictionary = _resolve_source_record(snapshot, str(source.get("source_type", "")), str(source.get("id", "")))
+		if record.is_empty():
+			continue
+		_accumulate_per_die_feedback(record, context, active_values, feedback, false)
+	for source in resolution.get("mult_sources", []):
+		if not (source is Dictionary):
+			continue
+		var record: Dictionary = _resolve_source_record(snapshot, str(source.get("source_type", "")), str(source.get("id", "")))
+		if record.is_empty():
+			continue
+		_accumulate_per_die_feedback(record, context, active_values, feedback, true)
+	return feedback
+
+func _accumulate_per_die_feedback(record: Dictionary, context: Dictionary, active_values: Array, feedback: Dictionary, mult_mode: bool) -> void:
+	_apply_record_per_die_feedback(record, active_values, feedback, mult_mode)
+	for rule_data in record.get("conditional_rules", []):
+		if not (rule_data is Dictionary):
+			continue
+		if not _matches_bonus_feedback_condition(rule_data.get("when", {}), context):
+			continue
+		_apply_record_per_die_feedback(rule_data, active_values, feedback, mult_mode)
+
+func _apply_record_per_die_feedback(record: Dictionary, active_values: Array, feedback: Dictionary, mult_mode: bool) -> void:
+	var even_bonus: int = int(record.get("active_even_mult_per_die", 0)) if mult_mode else int(record.get("active_even_bonus_per_die", 0))
+	var odd_bonus: int = int(record.get("active_odd_mult_per_die", 0)) if mult_mode else int(record.get("active_odd_bonus_per_die", 0))
+	var face_map: Dictionary = record.get("active_face_mult_per_occurrence", {}) if mult_mode else record.get("active_face_bonus_per_occurrence", {})
+	for index in range(active_values.size()):
+		var value: int = int(active_values[index])
+		var total_delta: int = 0
+		if even_bonus != 0 and value % 2 == 0:
+			total_delta += even_bonus
+		if odd_bonus != 0 and value % 2 != 0:
+			total_delta += odd_bonus
+		total_delta += int(face_map.get(str(value), 0))
+		if total_delta == 0:
+			continue
+		var entry: Dictionary = feedback.get(index, {"chips": 0, "mult": 0})
+		if mult_mode:
+			entry["mult"] = int(entry.get("mult", 0)) + total_delta
+		else:
+			entry["chips"] = int(entry.get("chips", 0)) + total_delta
+		feedback[index] = entry
+
+func _build_source_context(snapshot: Dictionary) -> Dictionary:
+	var active_values: Array = snapshot.get("dice", [])
+	var face_counts: Dictionary = {}
+	var active_even_count: int = 0
+	var active_odd_count: int = 0
+	for value in active_values:
+		var face: int = int(value)
+		face_counts[str(face)] = int(face_counts.get(str(face), 0)) + 1
+		if face % 2 == 0:
+			active_even_count += 1
+		else:
+			active_odd_count += 1
+	var held_count: int = 0
+	for held_value in snapshot.get("held", []):
+		if bool(held_value):
+			held_count += 1
+	var modified_active_count: int = 0
+	for die_data in snapshot.get("active_dice", []):
+		if die_data is Dictionary and bool(die_data.get("is_modified", false)):
+			modified_active_count += 1
+	return {
+		"reserve_count": int(snapshot.get("reserve_dice_count", 0)),
+		"active_count": active_values.size(),
+		"active_even_count": active_even_count,
+		"active_odd_count": active_odd_count,
+		"active_face_counts": face_counts,
+		"held_count": held_count,
+		"attempt_index": int(snapshot.get("attempt_index", 0)),
+		"rolls_left": int(snapshot.get("rolls_left", 0)),
+		"categories_remaining": int(snapshot.get("categories_remaining", 0)),
+		"categories_used": max(0, int(snapshot.get("categories_total", 0)) - int(snapshot.get("categories_remaining", 0))),
+		"modified_active_count": modified_active_count
+	}
+
+func _resolve_source_record(snapshot: Dictionary, source_type: String, source_id: String) -> Dictionary:
+	if source_id == "":
+		return {}
+	var source_pool: Array = []
+	match source_type:
+		"die":
+			source_pool = snapshot.get("active_dice", [])
+		"relic":
+			source_pool = snapshot.get("relics", [])
+		"blessing":
+			source_pool = snapshot.get("blessings", [])
+		"curse":
+			source_pool = snapshot.get("curses", [])
+		"special_rule":
+			var special_rule: Dictionary = snapshot.get("special_round_rule", {})
+			if str(special_rule.get("id", "")) == source_id:
+				return special_rule
+			return {}
+		_:
+			return {}
+	for record in source_pool:
+		if record is Dictionary and str(record.get("id", "")) == source_id:
+			return record
+	return {}
+
+func _matches_bonus_feedback_condition(condition, context: Dictionary) -> bool:
+	if condition is not Dictionary:
+		return true
+	var when: Dictionary = condition
+	if when.is_empty():
+		return true
+	if when.has("reserve_at_least") and int(context.get("reserve_count", 0)) < int(when.get("reserve_at_least", 0)):
+		return false
+	if when.has("active_even_at_least") and int(context.get("active_even_count", 0)) < int(when.get("active_even_at_least", 0)):
+		return false
+	if when.has("active_odd_at_least") and int(context.get("active_odd_count", 0)) < int(when.get("active_odd_at_least", 0)):
+		return false
+	if when.has("modified_active_at_least") and int(context.get("modified_active_count", 0)) < int(when.get("modified_active_at_least", 0)):
+		return false
+	if when.has("active_count_at_least") and int(context.get("active_count", 0)) < int(when.get("active_count_at_least", 0)):
+		return false
+	if when.has("held_count_at_least") and int(context.get("held_count", 0)) < int(when.get("held_count_at_least", 0)):
+		return false
+	if when.has("attempt_index_at_least") and int(context.get("attempt_index", 0)) < int(when.get("attempt_index_at_least", 0)):
+		return false
+	if when.has("rolls_left_at_most") and int(context.get("rolls_left", 0)) > int(when.get("rolls_left_at_most", 0)):
+		return false
+	if when.has("categories_remaining_at_most") and int(context.get("categories_remaining", 0)) > int(when.get("categories_remaining_at_most", 0)):
+		return false
+	if when.has("categories_used_at_least") and int(context.get("categories_used", 0)) < int(when.get("categories_used_at_least", 0)):
+		return false
+	if when.has("active_face_count_at_least"):
+		var face_counts: Dictionary = context.get("active_face_counts", {})
+		for face_key in when.get("active_face_count_at_least", {}).keys():
+			if int(face_counts.get(str(face_key), 0)) < int(when.get("active_face_count_at_least", {}).get(face_key, 0)):
+				return false
+	if when.has("has_reserve"):
+		var requires_reserve: bool = bool(when.get("has_reserve", false))
+		if requires_reserve != (int(context.get("reserve_count", 0)) > 0):
+			return false
+	return true
+
+func _show_die_bonus_feedback(index: int, chips_bonus: int, mult_bonus: int, delay: float = 0.0) -> void:
+	if index < 0 or index >= _dice_cards.size():
+		return
+	if chips_bonus == 0 and mult_bonus == 0:
+		return
+	var button: Button = _dice_cards[index]["button"]
+	var bonus_label: Label = _dice_cards[index]["bonus_label"]
+	var parts: Array[String] = []
+	if chips_bonus != 0:
+		parts.append("%+d" % chips_bonus)
+	if mult_bonus != 0:
+		parts.append("%+dM" % mult_bonus)
+	bonus_label.text = "  ".join(parts)
+	bonus_label.visible = true
+	bonus_label.modulate = Color(1.0, 0.96, 0.7, 0.0) if mult_bonus == 0 else Color(0.86, 0.78, 1.0, 0.0)
+	bonus_label.size = bonus_label.get_combined_minimum_size()
+	bonus_label.position = Vector2((button.size.x - bonus_label.size.x) * 0.5, button.size.y * 0.2)
+	bonus_label.scale = Vector2(0.92, 0.92)
+	var tween := button.create_tween()
+	tween.set_trans(Tween.TRANS_CUBIC)
+	tween.set_ease(Tween.EASE_OUT)
+	if delay > 0.0:
+		tween.tween_interval(delay)
+	tween.parallel().tween_property(bonus_label, "modulate", Color(bonus_label.modulate.r, bonus_label.modulate.g, bonus_label.modulate.b, 1.0), 0.12)
+	tween.parallel().tween_property(bonus_label, "position:y", max(10.0, button.size.y * 0.12), 0.18)
+	tween.parallel().tween_property(bonus_label, "scale", Vector2.ONE, 0.16)
+	tween.tween_interval(0.22)
+	tween.parallel().tween_property(bonus_label, "modulate", Color(bonus_label.modulate.r, bonus_label.modulate.g, bonus_label.modulate.b, 0.0), 0.2)
+	tween.parallel().tween_property(bonus_label, "position:y", max(4.0, button.size.y * 0.06), 0.2)
+	tween.finished.connect(func() -> void:
+		if is_instance_valid(bonus_label):
+			bonus_label.visible = false
+	)
+
+func highlight_die(die_id: String) -> void:
+	if die_id == "":
+		return
+	for index in range(_dice_cards.size()):
+		if _die_id_at(_last_applied_snapshot.get("active_dice", []), index) != die_id:
+			continue
+		var button: Button = _dice_cards[index]["button"]
+		DesignSystem.play_flash(button, Color(1.0, 0.93, 0.62, 1.0), 0.22)
+		DesignSystem.play_pulse(button, 1.05, 0.22)
+		return

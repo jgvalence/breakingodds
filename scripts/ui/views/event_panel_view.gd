@@ -7,6 +7,9 @@ const GlyphWidgetClass = preload("res://scripts/ui/widgets/glyph_widget.gd")
 var _root_panel: Control
 var _intro_label: Label
 var _prompt_label: Label
+var _hover_info_panel: PanelContainer
+var _hover_info_title: Label
+var _hover_info_body: Label
 var _empty_label: Label
 var _back_button: Button
 var _choice_list: VBoxContainer
@@ -15,6 +18,7 @@ var _slot_list: VBoxContainer
 var _face_list: HFlowContainer
 var _was_visible: bool = false
 var _last_stage: String = ""
+var _hover_choice_key: String = ""
 
 func build(parent: Container) -> void:
 	var section := UIPanelFactoryClass.append_section(parent, Localization.text("ui.section.event", "Event"), "hero")
@@ -30,6 +34,34 @@ func build(parent: Container) -> void:
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	DesignSystem.apply_label_variant(_prompt_label, "small")
 	section.add_child(_prompt_label)
+
+	_hover_info_panel = PanelContainer.new()
+	_hover_info_panel.visible = false
+	_hover_info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hover_info_panel.custom_minimum_size = Vector2(0, 126)
+	DesignSystem.apply_panel_variant(_hover_info_panel, "inset")
+	section.add_child(_hover_info_panel)
+
+	var hover_margin := MarginContainer.new()
+	hover_margin.add_theme_constant_override("margin_left", 12)
+	hover_margin.add_theme_constant_override("margin_top", 10)
+	hover_margin.add_theme_constant_override("margin_right", 12)
+	hover_margin.add_theme_constant_override("margin_bottom", 10)
+	_hover_info_panel.add_child(hover_margin)
+
+	var hover_box := VBoxContainer.new()
+	hover_box.add_theme_constant_override("separation", 3)
+	hover_margin.add_child(hover_box)
+
+	_hover_info_title = Label.new()
+	DesignSystem.apply_label_variant(_hover_info_title, "small")
+	hover_box.add_child(_hover_info_title)
+
+	_hover_info_body = Label.new()
+	_hover_info_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DesignSystem.apply_label_variant(_hover_info_body, "small")
+	_hover_info_body.modulate = DesignSystem.get_color("text", Color.WHITE)
+	hover_box.add_child(_hover_info_body)
 
 	_empty_label = Label.new()
 	_empty_label.visible = false
@@ -73,6 +105,7 @@ func update(snapshot: Dictionary) -> void:
 	if not active or current_room_kind != "event":
 		_was_visible = false
 		_last_stage = ""
+		_clear_choice_hover()
 		return
 
 	var stage: String = str(event_data.get("stage", "choice"))
@@ -85,6 +118,12 @@ func update(snapshot: Dictionary) -> void:
 		"description": str(event_data.get("description", ""))
 	}, "{label}\n{description}")
 	_prompt_label.text = _build_prompt(event_data)
+	_hover_info_panel.visible = stage == "choice"
+	if stage == "choice":
+		if _hover_choice_key == "":
+			_set_default_hover_info()
+	else:
+		_clear_choice_hover()
 	_empty_label.visible = false
 	_back_button.visible = stage in ["die", "slot", "face"]
 	if stage == "die":
@@ -206,6 +245,9 @@ func _build_choice_card(choice: Dictionary, index: int) -> Control:
 	DesignSystem.apply_button_variant(button, "menu_primary" if available and index == 0 else "menu_secondary")
 	button.pressed.connect(_on_choice_pressed.bind(index))
 	DesignSystem.bind_hover_lift(button, panel, 1.01)
+	var hover_key: String = _choice_hover_key(choice, index)
+	panel.mouse_entered.connect(_on_choice_mouse_entered.bind(choice, hover_key))
+	panel.mouse_exited.connect(_on_choice_mouse_exited.bind(hover_key))
 	box.add_child(button)
 	return panel
 
@@ -392,6 +434,55 @@ func _format_die_zone(zone: String) -> String:
 func _clear_children(container: Node) -> void:
 	for child in container.get_children():
 		child.queue_free()
+
+func _choice_hover_key(choice: Dictionary, index: int) -> String:
+	return "%s|%d" % [str(choice.get("id", "")), index]
+
+func _on_choice_mouse_entered(choice: Dictionary, hover_key: String) -> void:
+	_hover_choice_key = hover_key
+	if _hover_info_title != null:
+		_hover_info_title.text = _build_choice_hover_title(choice)
+		_hover_info_title.modulate = DesignSystem.get_color("text", Color.WHITE)
+	if _hover_info_body != null:
+		_hover_info_body.text = _build_choice_hover_body(choice)
+		_hover_info_body.modulate = DesignSystem.get_color("text", Color.WHITE)
+	if _hover_info_panel != null:
+		_hover_info_panel.visible = true
+
+func _on_choice_mouse_exited(hover_key: String) -> void:
+	if _hover_choice_key != hover_key:
+		return
+	_hover_choice_key = ""
+	_set_default_hover_info()
+
+func _build_choice_hover_title(choice: Dictionary) -> String:
+	var preview_title: String = str(choice.get("preview_title", ""))
+	if preview_title != "":
+		return preview_title
+	return str(choice.get("label", Localization.text("ui.event.choice_fallback", "Choice")))
+
+func _build_choice_hover_body(choice: Dictionary) -> String:
+	var preview_body: String = str(choice.get("preview_body", ""))
+	if preview_body != "":
+		return preview_body
+	return str(choice.get("description", ""))
+
+func _clear_choice_hover() -> void:
+	_hover_choice_key = ""
+	if _hover_info_panel != null:
+		_hover_info_panel.visible = false
+	if _hover_info_title != null:
+		_hover_info_title.text = ""
+	if _hover_info_body != null:
+		_hover_info_body.text = ""
+
+func _set_default_hover_info() -> void:
+	if _hover_info_title != null:
+		_hover_info_title.text = Localization.text("ui.event.hover_idle.title", "Infos choix")
+		_hover_info_title.modulate = DesignSystem.get_color("muted", Color("#9CA3AF"))
+	if _hover_info_body != null:
+		_hover_info_body.text = Localization.text("ui.event.hover_idle.body", "Survole une option pour voir le detail de la recompense.")
+		_hover_info_body.modulate = DesignSystem.get_color("muted", Color("#9CA3AF"))
 
 func _on_choice_pressed(index: int) -> void:
 	AppState.select_event_choice(index)

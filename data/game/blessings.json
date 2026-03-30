@@ -47,7 +47,7 @@
     "label_key": "blessing.backroom_current.label",
     "description_key": "blessing.backroom_current.description",
     "label": "Backroom Current",
-    "description": "While reserve remains, Chance scores x1.25.",
+    "description": "While reserve remains, Chance scores +1 Mult.",
     "rarity": "uncommon",
     "conditional_rules": [
       {
@@ -70,5 +70,26 @@
     "category_bonuses": {
       "chance": 7
     }
+  },
+  {
+    "id": "clean_finish",
+    "label_key": "blessing.clean_finish.label",
+    "description_key": "blessing.clean_finish.description",
+    "label": "Clean Finish",
+    "description": "Any kill-shot overkill grants +1 gold.",
+    "rarity": "common",
+    "effect_kind": "overkill_gold_if_any",
+    "value": 1
+  },
+  {
+    "id": "crowd_ovation",
+    "label_key": "blessing.crowd_ovation.label",
+    "description_key": "blessing.crowd_ovation.description",
+    "label": "Crowd Ovation",
+    "description": "If the kill shot already earns at least 1 VIP, gain +1 extra VIP.",
+    "rarity": "rare",
+    "effect_kind": "overkill_vip_if_any",
+    "value": 1,
+    "min_vip_steps": 1
   }
 ]

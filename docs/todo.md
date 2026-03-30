@@ -63,6 +63,14 @@ Key direction from `docs/broken_odds_DA.md`:
 - large numbers and strong score presentation
 - palette centered on deep black, dark gray, neon violet, casino gold, and danger red
 
+## Active Design Notes
+
+- Score-ceiling, retrigger, capstone, die-bonus, and late-game shop ideas now have a dedicated roadmap in `docs/explosiveScoreRoadmap.md`.
+- Use that roadmap when working on explosive builds, premium VIP content, charm editions, die affixes, or CloverPit / Balatro-inspired score loops.
+- A larger product pivot is now documented in `docs/pivot.md`.
+- Before doing more major balance work on the current score-target combat loop, check whether that work survives the pivot to enemy HP and floor-map progression.
+- The concrete production roadmap for the first pivot slice now lives in `docs/enemyCombatPivotRoadmap.md`.
+
 ## Current Prototype State
 
 What already exists in the repository:
@@ -73,6 +81,19 @@ What already exists in the repository:
 - 6 MVP score categories in `data/game/score_categories.json`
 - one-use-per-round category locking
 - early-stop flow with `bank` versus `continue`
+
+## Pivot Note
+
+The current prototype still follows the original score-target rulebook.
+
+That is no longer assumed to be final.
+
+`docs/pivot.md` now captures the preferred next direction:
+
+- enemy HP instead of abstract score targets
+- stronger casino-dungeon identity
+- current route kept short-term
+- branching floor map added later
 - efficiency gold rewards based on unused categories
 - centralized Broken Odds theme tokens in `data/design/theme_tokens.json`
 - token-driven visual helpers in `scripts/autoload/design_system.gd`
@@ -114,18 +135,64 @@ What already exists in the repository:
 - the run UI now uses distinct layout families: a full-width hub scene for route selection and a separate table layout for active rooms
 - the hub must always expose an explicit entry action for the next available room; room progression should never depend only on seeing the lower route cards
 - event flows must never dead-end on an empty stage; if a choice becomes invalid or produces no visible targets, the player needs a safe back step or automatic recovery
+- round progression now follows 3 standard rooms then a 4th special-rule boss room, with a free reward event after room 2 and a post-boss House Deal before the shop
+- the score system now runs on chips / Mult only, with boss pressure and curse pressure aimed primarily at Mult
+- the sheet now supports runtime slot replacement and duplication, so events can swap or duplicate score lines during a run
+- the shop now has separated top-row offers plus a second row of shop upgrades, reroll heat, VIP-token rerolls, rarity-weighted dice and charms, and limited charm selling
+- a first CloverPit-style instability pass now exists through random-trigger charms, burnout tracking, emergency-save content, and shop-manipulation charms
+- VIP-only deep sheet surgery now exists through premium lines such as `Low Chance` and `Dirty Straight`
+- a hard 7-charm cap now exists in runtime, although the explicit replace-on-acquire flow is still missing
+- the reserve is no longer baseline interaction; it is unlocked by specific charms, blessings, and other run effects
+- music is now data-driven per state, supports multiple CC0 tracks per state without immediate repeat, and no longer relies only on generated placeholder loops
 
 What is still missing compared with the rulebook:
 
-- broader event pool with stronger tradeoffs and rarer outcomes
-- clearer act / ante structure so the run cadence reads as intentional game progression instead of a flat repeating corridor
-- deeper relic effects such as category replacement, duplication, or sheet reshaping
-- a permanent-item capacity rule so the run cannot stack relics forever; target direction is a 7-slot cap with replace-on-acquire once full
-- a cleaner player-facing name for `relics`; current preferred candidate is `charms`, with talismans or another casino-flavored term as fallback
-- content generation pipeline from docs to runtime data
-- extension of the design system to more custom event, curse, and reward screens
-- richer preview and selective-thinning effects beyond the first reserve/redraw and purge content
+- a complete replace-on-acquire flow once the charm rack hits the 7-slot cap
+- broader authored event, blessing, curse, charm, and die pools so the buildcraft goes beyond the current starter pack
+- a stronger final balance pass on chips / Mult, targets, rarity, shop prices, reroll heat, and VIP-token rewards
+- richer sheet-surgery content so score-line replacement and duplication are common enough to support min-maxed archetypes
+- more reserve, preview, and downside-bearing face-mutation content beyond the first swaps, redraws, purge, and simple face edits
+- a fully player-facing rename from `relics` to `charms`, while keeping internal ids stable if needed
+- final UX / presentation polish for score readability, shop readability, charm art, and settings-level audio controls
+- content generation / validation support from docs to runtime data
 - Steam Cloud mapping once the local save format is stable
+
+## Near-Complete TODO (No Tests)
+
+If we want a version that feels almost complete without counting QA or automated tests, the highest-value remaining work is:
+
+### Gameplay Closure
+
+- [ ] Finish the 7-charm cap with an explicit `replace / keep current` flow in shops, free events, and House Deals
+- [ ] Finalize the player-facing rename from `relics` to `charms` everywhere it still leaks in UI copy
+- [ ] Decide the intended release shape for runs: endless only, milestone win state, or first difficulty ladder
+
+### Buildcraft and Content
+
+- [ ] Expand sheet-surgery content so line replacement / duplication appears often enough to support specialized runs on purpose
+- [ ] Add more charms, dice, blessings, and curses around reserve, modified faces, parity, specific numbers, and late-roll scoring
+- [ ] Add more face-edit content beyond `+1 / -1 / set / shift`, especially swaps, multi-face rewrites, and mutations with a downside
+- [ ] Add content that plays with full charm-rack pressure: broken slots, temporary disabled slots, overflow temptations, and slot-repair rewards
+
+### Balance
+
+- [ ] Retune the six core score lines against the current chips / Mult economy
+- [ ] Retune targets, gold rewards, VIP-token gains, shop prices, reroll heat, and shop-upgrade costs after the new scoring model
+- [ ] Keep broad power centered on chips / Mult, and keep most boss and curse pressure focused on Mult
+- [ ] Retune rarity weights and family weights so shop and event rewards create more varied build paths
+
+### UX, Art, and Audio
+
+- [ ] Make the score math read instantly in UI, for example as `jetons × Mult`
+- [ ] Do a final readability pass on shop cards, hover info, boss-rule surfacing, and compact run HUD spacing
+- [ ] Replace remaining placeholder SFX with a CC0 pack and normalize the full mix
+- [ ] Add music / SFX volume sliders and mute toggles in settings
+- [ ] Add proper charm illustrations or a stronger icon language so charms stop reading as placeholder widgets
+
+### Progression and Meta
+
+- [ ] Tune unlock pacing so new dice, charms, boss rules, and events arrive at a good cadence instead of front-loading too much power
+- [ ] Decide whether higher difficulties, modifiers, or ascension-style runs are part of near-complete scope or post-1.0 scope
 
 ## Done
 
@@ -185,16 +252,16 @@ What is still missing compared with the rulebook:
 ## MVP Tasks
 
 - [x] Add at least one more event with a real upside/downside tradeoff
-- [ ] Expand relics toward score-sheet manipulation instead of pure flat bonuses
-- [ ] Add a permanent-item slot cap, currently targeted at 7 relic slots, with explicit replace / keep-old choice when gaining or buying beyond the cap
+- [x] Expand relics toward score-sheet manipulation instead of pure flat bonuses
+- [ ] Finish the 7-slot charm cap with explicit replace / keep-old choice when gaining or buying beyond the cap
 
 ## Balance and Content
 
 - [x] Tune round targets so early rounds are readable and later rounds require scaling
 - [ ] Balance the 6 base categories against each other
-- [ ] Reframe round pacing around 3 standard rounds followed by a 4th special-rule round
-- [ ] Keep the shop accessible after every cleared round, including before and after special pacing beats
-- [ ] Make events rarer and tie them to the post-special-room cadence instead of a generic repeating interval
+- [x] Reframe round pacing around 3 standard rounds followed by a 4th special-rule round
+- [x] Keep the shop accessible after every cleared round, including before and after special pacing beats
+- [x] Split cadence between free mid-cycle reward events and post-boss House Deals instead of a single generic repeating event interval
 - [x] Define a small starter pool of relics
 - [x] Define a small starter pool of special dice
 - [x] Define a first set of face-edit operations through content: +1 to a face and set a face to 6
@@ -204,7 +271,7 @@ What is still missing compared with the rulebook:
 - [x] Define a small starter pool of curses
 - [x] Define shop prices and reward values
 - [ ] Define the next bag effects beyond the current hooks, such as preview, selective thinning, and stronger reserve manipulation
-- [ ] Decide how far relics should go into sheet manipulation in MVP versus post-MVP
+- [x] Decide that MVP includes first runtime sheet-slot replacement and duplication rather than keeping the score sheet fully static
 - [ ] Add blessing and curse content that interacts with permanent-item slots, replacement pressure, overflow, or temporarily broken/blocked slots
 - [ ] Decide whether slot-cap rules apply only to relics or later to other persistent run assets as well
 
@@ -220,17 +287,16 @@ What is still missing compared with the rulebook:
 - [ ] Add tests for die-face mutation APIs and player-choice event flows
 - [ ] Add tests or validation for localization key coverage on content data
 - [ ] Remove or repurpose the old encounter data flow once the replacement content path is settled
-- [ ] Expose route cadence metadata to the UI so ante / special-room presentation does not rely on hardcoded text in view scripts
-- [ ] Introduce runtime support for special-rule rounds once the first concrete special-room ruleset is locked
+- [x] Expose route cadence metadata to the UI so cycle / special-room presentation does not rely only on hardcoded view text
+- [x] Introduce runtime support for special-rule rounds once the first concrete special-room ruleset is locked
 
 ## Later, Not MVP
 
 - [ ] Elite rounds
-- [ ] Boss rounds
 - [ ] Branching run choices
 - [ ] Larger relic pool
-- [ ] More category variants and replacements
-- [ ] Full event production pass after the cadence and special-room structure are locked
+- [ ] More category variants and deeper sheet-replacement recipes
+- [ ] Full event production pass after the current cadence and reward structure are stable
 - [ ] Richer narrative event text
 - [ ] Horizontal unlock pool for relics and special dice
 
@@ -240,6 +306,11 @@ What is still missing compared with the rulebook:
 - 2026-03-28: Added a first real content pack with 4 events, 12 relics, 10 special dice, plus conditional scoring rules for reserve and modified-die synergies.
 - 2026-03-28: Tuned the first economy pass with updated round targets, scaled round rewards, new shop offer counts, and re-tiered relic/die prices.
 - 2026-03-28: Split the run presentation into a dedicated hub scene layout and a separate active-room layout to get away from the one-template dashboard look.
+- 2026-03-29: Reworked the run cadence around 3 standard rooms, a special-rule boss room, a free mid-cycle reward event, and a post-boss House Deal plus shop.
+- 2026-03-29: Added first runtime score-sheet surgery, a hard 7-charm cap, VIP-token surplus rewards, and a heavier shop meta layer with reroll heat and shop upgrades.
+- 2026-03-29: Reframed score resolution around chips / Mult / xMult and pushed boss / curse pressure primarily onto Mult instead of broadly attacking xMult.
+- 2026-03-30: Removed the live `xMult` layer again; score now resolves as `chips * Mult`, and legacy `x` effects are converted into additive `Mult`.
+- 2026-03-29: Replaced placeholder-only music loops with a first CC0 multi-track music pass and documented third-party audio credits in the repo.
 - 2026-03-26: Added `godot.cmd` so the repo can launch Godot without relying on global `PATH`.
 - 2026-03-26: Fixed script compilation issues blocking project startup on Godot 4.6.1.
 - 2026-03-28: Added ambient table motion and center-screen feedback for scored categories, target breaks, round clears, and busted runs.
@@ -282,4 +353,7 @@ What is still missing compared with the rulebook:
 - 2026-03-27: Reworked the shop and event screens into clearer game-like offer/choice cards with contextual action verbs instead of large multiline text buttons.
 - 2026-03-27: Added reusable hover/lift UI motion and simple glyph widgets so rooms, offers, curses, relics, and event choices read faster and feel less like plain text panels.
 - 2026-03-27: Added room-entry transition flashes, shop purchase feedback, big-score pulse feedback, curse reveal animation, and richer in-code glyph illustration for the most visible room and reward types.
+- 2026-03-30: Removed the live `xMult` layer, simplified scoring back to `chips * Mult`, and converted legacy `x` content into additive `Mult`.
+- 2026-03-30: Added the first CloverPit-style instability pass with random-trigger charms, burnout tracking, an emergency-save charm, shop-manipulation charms, and VIP-only deep sheet surgery for `Low Chance` and `Dirty Straight`.
+- 2026-03-30: Added a first shipped round-chaining layer with cross-score carry-over, post-target chain Mult, two chain-scaling charms, two boss rules that punish chaining, and a VIP no-slot temporary charm experiment.
 

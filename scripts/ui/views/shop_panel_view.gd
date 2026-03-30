@@ -7,6 +7,9 @@ const GlyphWidgetClass = preload("res://scripts/ui/widgets/glyph_widget.gd")
 var _root_panel: Control
 var _shop_intro_label: Label
 var _prompt_label: Label
+var _economy_row: HBoxContainer
+var _gold_balance_label: Label
+var _vip_balance_label: Label
 var _hover_info_panel: PanelContainer
 var _hover_info_title: Label
 var _hover_info_body: Label
@@ -15,8 +18,11 @@ var _back_button: Button
 var _offer_list: GridContainer
 var _meta_offer_heading: Label
 var _meta_offer_list: GridContainer
+var _vip_offer_heading: Label
+var _vip_offer_list: GridContainer
 var _target_die_list: VBoxContainer
 var _relic_list: VBoxContainer
+var _slot_list: VBoxContainer
 var _face_list: HFlowContainer
 var _value_list: HFlowContainer
 var _vip_row: HBoxContainer
@@ -50,9 +56,23 @@ func build(parent: Container) -> void:
 	_prompt_label.visible = false
 	section.add_child(_prompt_label)
 
+	_economy_row = HBoxContainer.new()
+	_economy_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_economy_row.add_theme_constant_override("separation", DesignSystem.get_spacing("tight", 10))
+	section.add_child(_economy_row)
+
+	_gold_balance_label = Label.new()
+	DesignSystem.apply_label_variant(_gold_balance_label, "small")
+	_economy_row.add_child(_gold_balance_label)
+
+	_vip_balance_label = Label.new()
+	DesignSystem.apply_label_variant(_vip_balance_label, "small")
+	_economy_row.add_child(_vip_balance_label)
+
 	_hover_info_panel = PanelContainer.new()
 	_hover_info_panel.visible = false
 	_hover_info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hover_info_panel.custom_minimum_size = Vector2(0, 126)
 	DesignSystem.apply_panel_variant(_hover_info_panel, "inset")
 	section.add_child(_hover_info_panel)
 
@@ -110,6 +130,19 @@ func build(parent: Container) -> void:
 	_meta_offer_list.visible = false
 	section.add_child(_meta_offer_list)
 
+	_vip_offer_heading = Label.new()
+	_vip_offer_heading.visible = false
+	DesignSystem.apply_label_variant(_vip_offer_heading, "small")
+	section.add_child(_vip_offer_heading)
+
+	_vip_offer_list = GridContainer.new()
+	_vip_offer_list.columns = 2
+	_vip_offer_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_vip_offer_list.add_theme_constant_override("h_separation", DesignSystem.get_spacing("tight", 10))
+	_vip_offer_list.add_theme_constant_override("v_separation", DesignSystem.get_spacing("tight", 10))
+	_vip_offer_list.visible = false
+	section.add_child(_vip_offer_list)
+
 	_target_die_list = VBoxContainer.new()
 	_target_die_list.add_theme_constant_override("separation", DesignSystem.get_spacing("tight", 8))
 	_target_die_list.visible = false
@@ -119,6 +152,11 @@ func build(parent: Container) -> void:
 	_relic_list.add_theme_constant_override("separation", DesignSystem.get_spacing("tight", 8))
 	_relic_list.visible = false
 	section.add_child(_relic_list)
+
+	_slot_list = VBoxContainer.new()
+	_slot_list.add_theme_constant_override("separation", DesignSystem.get_spacing("tight", 8))
+	_slot_list.visible = false
+	section.add_child(_slot_list)
 
 	_face_list = HFlowContainer.new()
 	_face_list.add_theme_constant_override("h_separation", DesignSystem.get_spacing("tight", 8))
@@ -186,6 +224,7 @@ func update(snapshot: Dictionary) -> void:
 	var shop_offers: Array = snapshot.get("shop_offers", [])
 	var shop_main_offers: Array = snapshot.get("shop_main_offers", shop_offers)
 	var shop_meta_offers: Array = snapshot.get("shop_meta_offers", [])
+	var shop_vip_offers: Array = snapshot.get("shop_vip_offers", [])
 	var selection_pending: bool = bool(snapshot.get("shop_selection_pending", false))
 	var pending_stage: String = str(snapshot.get("shop_pending_stage", "idle"))
 	var pending_offer: Dictionary = snapshot.get("shop_pending_offer", {})
@@ -194,6 +233,7 @@ func update(snapshot: Dictionary) -> void:
 	var value_options: Array = snapshot.get("shop_value_options", [])
 	var target_dice: Array = snapshot.get("shop_target_dice", [])
 	var target_relics: Array = snapshot.get("shop_target_relics", [])
+	var target_slots: Array = snapshot.get("shop_target_slots", [])
 	var shop_open: bool = round_state == "shop" and current_room_kind == "shop"
 	var can_reroll_shop: bool = bool(snapshot.get("can_reroll_shop", false))
 	var can_reroll_shop_with_vip: bool = bool(snapshot.get("can_reroll_shop_with_vip", false))
@@ -202,6 +242,8 @@ func update(snapshot: Dictionary) -> void:
 	var reroll_cost: int = int(snapshot.get("shop_reroll_cost", 0))
 	var vip_reroll_cost: int = int(snapshot.get("shop_vip_reroll_cost", 1))
 	var vip_refresh_cost: int = int(snapshot.get("shop_vip_meta_refresh_cost", 1))
+	var gold: int = int(snapshot.get("gold", 0))
+	var vip_tokens: int = int(snapshot.get("vip_tokens", 0))
 
 	if _root_panel != null:
 		_root_panel.visible = shop_open
@@ -219,7 +261,18 @@ func update(snapshot: Dictionary) -> void:
 	_shop_intro_label.visible = selection_pending
 	_prompt_label.visible = selection_pending
 	_prompt_label.text = _build_prompt(stage, pending_offer, selected_die, selected_face)
-	_hover_info_panel.visible = not selection_pending and _hover_offer_key != ""
+	_economy_row.visible = shop_open
+	_gold_balance_label.text = Localization.textf("ui.shop.balance.gold", {
+		"gold": gold
+	}, "Or {gold}")
+	_gold_balance_label.modulate = DesignSystem.get_color("accent_gold", Color("#FBBF24"))
+	_vip_balance_label.text = Localization.textf("ui.shop.balance.vip", {
+		"vip": vip_tokens
+	}, "VIP {vip}")
+	_vip_balance_label.modulate = DesignSystem.get_color("accent_soft", Color("#A78BFA"))
+	_hover_info_panel.visible = not selection_pending
+	if not selection_pending and _hover_offer_key == "":
+		_set_default_hover_info()
 	_empty_label.visible = false
 	_back_button.visible = selection_pending
 	_back_button.text = Localization.text("ui.shop.action.back", "Back to Offers")
@@ -228,16 +281,22 @@ func update(snapshot: Dictionary) -> void:
 	_meta_offer_heading.visible = not selection_pending and not shop_meta_offers.is_empty()
 	_meta_offer_heading.text = Localization.text("ui.shop.meta_section", "Upgrades boutique")
 	_meta_offer_list.visible = not selection_pending and not shop_meta_offers.is_empty()
+	_vip_offer_heading.visible = not selection_pending and not shop_vip_offers.is_empty()
+	_vip_offer_heading.text = Localization.text("ui.shop.vip_section", "Offres VIP")
+	_vip_offer_list.visible = not selection_pending and not shop_vip_offers.is_empty()
 	_target_die_list.visible = selection_pending and stage == "die"
 	_relic_list.visible = selection_pending and stage == "relic"
+	_slot_list.visible = selection_pending and stage == "slot"
 	_face_list.visible = selection_pending and stage == "face"
 	_value_list.visible = selection_pending and stage == "value"
 	_vip_row.visible = not selection_pending and shop_open and (can_reroll_shop_with_vip or can_refresh_shop_meta_with_vip)
 
 	_rebuild_offer_cards(_offer_list, shop_main_offers, run_status, shop_open, selection_pending, 3)
 	_rebuild_offer_cards(_meta_offer_list, shop_meta_offers, run_status, shop_open, selection_pending, 2)
+	_rebuild_offer_cards(_vip_offer_list, shop_vip_offers, run_status, shop_open, selection_pending, 2)
 	_rebuild_target_die_cards(target_dice, run_status, shop_open, selection_pending, pending_offer)
-	_rebuild_relic_cards(target_relics, run_status, shop_open, selection_pending)
+	_rebuild_relic_cards(target_relics, run_status, shop_open, selection_pending, pending_offer)
+	_rebuild_slot_cards(target_slots, run_status, shop_open, selection_pending, pending_offer)
 	_rebuild_face_cards(selected_die, run_status, shop_open, selection_pending, pending_offer)
 	_rebuild_value_cards(value_options, selected_face, run_status, shop_open, selection_pending, pending_offer)
 
@@ -246,7 +305,10 @@ func update(snapshot: Dictionary) -> void:
 		_empty_label.text = Localization.text("ui.shop.empty.die", "No valid die is available for this upgrade.")
 	elif _relic_list.visible and target_relics.is_empty():
 		_empty_label.visible = true
-		_empty_label.text = Localization.text("ui.shop.empty.relic", "No charm can be sold right now.")
+		_empty_label.text = Localization.text("ui.shop.empty.relic_upgrade", "No owned charm can take that premium finish right now.") if _is_relic_edition_offer(str(pending_offer.get("kind", ""))) else Localization.text("ui.shop.empty.relic", "No charm can be sold right now.")
+	elif _slot_list.visible and target_slots.is_empty():
+		_empty_label.visible = true
+		_empty_label.text = Localization.text("ui.shop.empty.slot", "No score line can be rewritten right now.")
 	elif _face_list.visible and not _has_face_options(selected_die, pending_offer):
 		_empty_label.visible = true
 		_empty_label.text = Localization.text("ui.shop.empty.face", "No editable face is available on that die.")
@@ -280,7 +342,7 @@ func update(snapshot: Dictionary) -> void:
 
 	var pending_offer_id: String = str(pending_offer.get("id", ""))
 	var selected_die_id: String = str(selected_die.get("id", ""))
-	var current_signature: String = JSON.stringify(shop_main_offers) + "|" + JSON.stringify(shop_meta_offers) + "|" + str(selection_pending) + "|" + stage + "|" + pending_offer_id + "|" + selected_die_id + "|" + JSON.stringify(selected_face) + "|" + JSON.stringify(value_options)
+	var current_signature: String = JSON.stringify(shop_main_offers) + "|" + JSON.stringify(shop_meta_offers) + "|" + JSON.stringify(shop_vip_offers) + "|" + str(vip_tokens) + "|" + str(selection_pending) + "|" + stage + "|" + pending_offer_id + "|" + selected_die_id + "|" + JSON.stringify(selected_face) + "|" + JSON.stringify(value_options)
 	if not _was_visible:
 		DesignSystem.play_reveal(_root_panel, 0.985, 0.18)
 	elif stage != _last_stage:
@@ -291,6 +353,8 @@ func update(snapshot: Dictionary) -> void:
 				DesignSystem.play_staggered_reveal(_offer_list, 0.0, 0.03)
 				if _meta_offer_list.visible:
 					DesignSystem.play_staggered_reveal(_meta_offer_list, 0.0, 0.03)
+				if _vip_offer_list.visible:
+					DesignSystem.play_staggered_reveal(_vip_offer_list, 0.0, 0.03)
 		"die":
 			DesignSystem.play_staggered_reveal(_target_die_list, 0.0, 0.03)
 		"relic":
@@ -317,6 +381,10 @@ func _build_intro(selection_pending: bool, pending_offer: Dictionary) -> String:
 	}, "Choose exactly which die to purge for {cost}G.")
 	if pending_kind == "sell_relic":
 		return str(pending_offer.get("description", Localization.text("ui.shop.sell_relic_intro", "Choose one charm to liquidate.")))
+	if pending_kind == "buy_relic":
+		return Localization.textf("ui.shop.replace_relic_intro", {
+			"label": str(pending_offer.get("label", Localization.text("common.relic", "Relic")))
+		}, "{label} is waiting. Choose one owned charm to replace.")
 	return str(pending_offer.get("description", Localization.text("ui.shop.open", "Three offers. Buy one, shape the bag, or reroll the market.")))
 
 func _build_prompt(stage: String, pending_offer: Dictionary, selected_die: Dictionary, selected_face: Dictionary) -> String:
@@ -325,14 +393,18 @@ func _build_prompt(stage: String, pending_offer: Dictionary, selected_die: Dicti
 	match stage:
 		"die":
 			match pending_kind:
-				"upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "remove_standard":
+				"upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "remove_standard", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic":
 					return Localization.textf("ui.shop.prompt.die", {
 						"label": pending_label
 					}, "{label}: choose one die from the bag.")
 		"relic":
-			return Localization.textf("ui.shop.prompt.relic_sell", {
+			return Localization.textf("ui.shop.prompt.relic", {
 				"label": pending_label
-			}, "{label}: choose one owned charm to sell.")
+			}, "{label}: choose one owned charm.")
+		"slot":
+			return Localization.textf("ui.shop.prompt.slot", {
+				"label": pending_label
+			}, "{label}: choose one score line to rewrite.")
 		"face":
 			var selected_label: String = str(selected_die.get("label", Localization.text("common.die", "Die")))
 			if pending_kind == "upgrade_face_shift":
@@ -380,7 +452,8 @@ func _rebuild_offer_cards(container: GridContainer, shop_offers: Array, run_stat
 	_clear_children(container)
 	if selection_pending:
 		return
-	_clear_offer_hover()
+	_hover_offer_key = ""
+	_set_default_hover_info()
 	container.columns = _offer_grid_columns(shop_offers.size(), max_columns)
 	for index in range(shop_offers.size()):
 		var offer = shop_offers[index]
@@ -397,7 +470,7 @@ func _build_offer_card(offer: Dictionary, index: int, run_status: String, shop_o
 	var accent_color: Color = _offer_display_color(kind, sold, can_buy)
 	var button := Button.new()
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size = Vector2(168, 154)
+	button.custom_minimum_size = Vector2(168, 186)
 	button.text = ""
 	button.clip_contents = true
 	button.focus_mode = Control.FOCUS_NONE
@@ -420,43 +493,64 @@ func _build_offer_card(offer: Dictionary, index: int, run_status: String, shop_o
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.alignment = BoxContainer.ALIGNMENT_BEGIN
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 4)
 	margin.add_child(box)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 6)
+	box.add_child(top_row)
 
 	var prefix := Label.new()
 	prefix.text = _offer_prefix(kind)
-	prefix.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prefix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	DesignSystem.apply_label_variant(prefix, "small")
 	prefix.modulate = accent_color
-	box.add_child(prefix)
+	top_row.add_child(prefix)
+
+	var rarity_badge := _build_offer_rarity_badge(offer)
+	if rarity_badge != null:
+		top_row.add_child(rarity_badge)
 
 	var glyph_wrap := CenterContainer.new()
-	glyph_wrap.custom_minimum_size = Vector2(0, 66)
+	glyph_wrap.custom_minimum_size = Vector2(0, 64)
 	box.add_child(glyph_wrap)
 
 	var glyph := GlyphWidgetClass.new()
 	glyph.glyph_kind = _offer_glyph(kind)
-	glyph.custom_minimum_size = Vector2(60, 60)
+	if kind == "buy_relic":
+		glyph.relic_art_key = str(offer.get("relic", {}).get("id", ""))
+	glyph.custom_minimum_size = Vector2(54, 54)
+	glyph.size = Vector2(54, 54)
 	glyph.accent_color = accent_color
 	glyph.line_color = accent_color
 	glyph_wrap.add_child(glyph)
 
+	var title_row := HBoxContainer.new()
+	title_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_theme_constant_override("separation", 8)
+	box.add_child(title_row)
+
 	var title := Label.new()
 	title.text = str(offer.get("label", Localization.text("ui.shop.offer_prefix.offer", "Offer")))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.max_lines_visible = 2
 	title.clip_text = true
-	title.custom_minimum_size = Vector2(0, 38)
+	title.custom_minimum_size = Vector2(0, 32)
 	DesignSystem.apply_label_variant(title, "body")
 	title.modulate = DesignSystem.get_color("muted", Color("#9CA3AF")) if sold or not can_buy else DesignSystem.get_color("text", Color.WHITE)
-	box.add_child(title)
+	title_row.add_child(title)
+
+	var price_badge := DesignSystem.build_badge(_offer_price_text(offer), _offer_price_variant(offer, sold, can_buy), "small")
+	title_row.add_child(price_badge)
 
 	var meta_text: String = _offer_meta_line(offer)
 	if meta_text != "":
 		var meta := Label.new()
-		meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		meta.custom_minimum_size = Vector2(0, 18)
+		meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		meta.custom_minimum_size = Vector2(0, 16)
 		meta.autowrap_mode = TextServer.AUTOWRAP_OFF
 		meta.text = meta_text
 		DesignSystem.apply_label_variant(meta, "small")
@@ -471,9 +565,6 @@ func _build_offer_card(offer: Dictionary, index: int, run_status: String, shop_o
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
 	footer.add_theme_constant_override("separation", 4)
 	box.add_child(footer)
-
-	var price_badge := DesignSystem.build_badge("%sG" % int(offer.get("cost", 0)), "gold" if not sold and can_buy else "inset", "small")
-	footer.add_child(price_badge)
 
 	var state_text: String = _offer_state_text(sold, can_buy)
 	if state_text != "":
@@ -548,21 +639,22 @@ func _build_target_die_card(die_data: Dictionary, run_status: String, shop_open:
 	row.add_child(button)
 	return panel
 
-func _rebuild_relic_cards(target_relics: Array, run_status: String, shop_open: bool, selection_pending: bool) -> void:
+func _rebuild_relic_cards(target_relics: Array, run_status: String, shop_open: bool, selection_pending: bool, pending_offer: Dictionary) -> void:
 	_clear_children(_relic_list)
 	if not selection_pending or not _relic_list.visible:
 		return
 	for relic_data in target_relics:
 		if not (relic_data is Dictionary):
 			continue
-		_relic_list.add_child(_build_relic_card(relic_data, run_status, shop_open))
+		_relic_list.add_child(_build_relic_card(relic_data, run_status, shop_open, pending_offer))
 
-func _build_relic_card(relic_data: Dictionary, run_status: String, shop_open: bool) -> Control:
+func _build_relic_card(relic_data: Dictionary, run_status: String, shop_open: bool, pending_offer: Dictionary) -> Control:
 	var relic_id: String = str(relic_data.get("id", ""))
+	var pending_kind: String = str(pending_offer.get("kind", "sell_relic"))
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size = Vector2(0, 98)
-	DesignSystem.apply_panel_variant(panel, "gold")
+	DesignSystem.apply_panel_variant(panel, "accent" if _is_relic_edition_offer(pending_kind) else "gold")
 
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 14)
@@ -577,6 +669,7 @@ func _build_relic_card(relic_data: Dictionary, run_status: String, shop_open: bo
 
 	var glyph := GlyphWidgetClass.new()
 	glyph.glyph_kind = "relic"
+	glyph.relic_art_key = relic_id
 	glyph.accent_color = _offer_color("buy_relic")
 	glyph.line_color = _offer_color("buy_relic")
 	row.add_child(glyph)
@@ -597,16 +690,91 @@ func _build_relic_card(relic_data: Dictionary, run_status: String, shop_open: bo
 	DesignSystem.apply_label_variant(description, "small")
 	info.add_child(description)
 
-	info.add_child(DesignSystem.build_badge(Localization.textf("ui.shop.relic_sale_value", {
-		"gold": int(relic_data.get("sale_gold", 0))
-	}, "+{gold}G"), "gold", "small"))
+	if pending_kind == "buy_relic":
+		info.add_child(DesignSystem.build_badge(Localization.textf("ui.shop.relic_replace_value", {
+			"label": str(pending_offer.get("label", Localization.text("common.relic", "Relic")))
+		}, "Contre {label}"), "gold", "small"))
+	elif _is_relic_edition_offer(pending_kind):
+		info.add_child(DesignSystem.build_badge(Localization.textf("ui.shop.relic_edition_value", {
+			"edition": _edition_label(str(pending_offer.get("edition_kind", "")))
+		}, "{edition}"), "accent", "small"))
+	else:
+		info.add_child(DesignSystem.build_badge(Localization.textf("ui.shop.relic_sale_value", {
+			"gold": int(relic_data.get("sale_gold", 0))
+		}, "+{gold}G"), "gold", "small"))
 
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(132, 0)
-	button.text = Localization.text("ui.shop.action.sell_relic", "Sell This Charm")
+	if pending_kind == "buy_relic":
+		button.text = Localization.text("ui.shop.action.replace_relic", "Replace This Charm")
+	elif _is_relic_edition_offer(pending_kind):
+		button.text = Localization.text("ui.shop.action.apply_edition", "Apply Finish")
+	else:
+		button.text = Localization.text("ui.shop.action.sell_relic", "Sell This Charm")
 	button.disabled = run_status != "active" or not shop_open
-	DesignSystem.apply_button_variant(button, "menu_secondary")
+	DesignSystem.apply_button_variant(button, "menu_primary" if pending_kind == "buy_relic" or _is_relic_edition_offer(pending_kind) else "menu_secondary")
 	button.pressed.connect(_on_relic_pressed.bind(relic_id))
+	DesignSystem.bind_hover_lift(button, panel, 1.01)
+	row.add_child(button)
+	return panel
+
+func _rebuild_slot_cards(target_slots: Array, run_status: String, shop_open: bool, selection_pending: bool, pending_offer: Dictionary) -> void:
+	_clear_children(_slot_list)
+	if not selection_pending or not _slot_list.visible:
+		return
+	for slot_data in target_slots:
+		if not (slot_data is Dictionary):
+			continue
+		_slot_list.add_child(_build_slot_card(slot_data, run_status, shop_open, pending_offer))
+
+func _build_slot_card(slot_data: Dictionary, run_status: String, shop_open: bool, pending_offer: Dictionary) -> Control:
+	var slot_id: String = str(slot_data.get("slot_id", ""))
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size = Vector2(0, 96)
+	DesignSystem.apply_panel_variant(panel, "table")
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	panel.add_child(margin)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", DesignSystem.get_spacing("card", 14))
+	margin.add_child(row)
+
+	var glyph := GlyphWidgetClass.new()
+	glyph.glyph_kind = "shop"
+	glyph.accent_color = _offer_color(str(pending_offer.get("kind", "")))
+	glyph.line_color = _offer_color(str(pending_offer.get("kind", "")))
+	row.add_child(glyph)
+
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 4)
+	row.add_child(info)
+
+	var title := Label.new()
+	title.text = str(slot_data.get("label", Localization.text("ui.section.categories", "Score Sheet")))
+	DesignSystem.apply_label_variant(title, "body")
+	info.add_child(title)
+
+	var detail := Label.new()
+	detail.text = Localization.textf("ui.shop.slot_replace_detail", {
+		"label": str(pending_offer.get("new_category_label", pending_offer.get("label", Localization.text("ui.section.categories", "Score Sheet"))))
+	}, "Devient {label}")
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DesignSystem.apply_label_variant(detail, "small")
+	info.add_child(detail)
+
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(132, 0)
+	button.text = Localization.text("ui.shop.action.select_slot", "Rewrite This Line")
+	button.disabled = run_status != "active" or not shop_open
+	DesignSystem.apply_button_variant(button, "menu_primary")
+	button.pressed.connect(_on_slot_pressed.bind(slot_id))
 	DesignSystem.bind_hover_lift(button, panel, 1.01)
 	row.add_child(button)
 	return panel
@@ -729,7 +897,7 @@ func _offer_prefix(kind: String) -> String:
 			prefix_key = "ui.shop.offer_prefix.relic"
 		"remove_standard":
 			prefix_key = "ui.shop.offer_prefix.purge"
-		"upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias":
+		"upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias", "upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic", "upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight", "grant_temp_relic_house_loaner":
 			prefix_key = "ui.shop.offer_prefix.upgrade"
 	return Localization.text(prefix_key, "Offer")
 
@@ -749,6 +917,10 @@ func _offer_variant(kind: String, sold: bool, can_buy: bool) -> String:
 			return "table"
 		"upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias":
 			return "default"
+		"upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight":
+			return "table"
+		"grant_temp_relic_house_loaner":
+			return "gold"
 		_:
 			return "default"
 
@@ -758,6 +930,10 @@ func _offer_glyph(kind: String) -> String:
 			return "relic"
 		"buy_die":
 			return "die"
+		"upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic":
+			return "relic"
+		"grant_temp_relic_house_loaner":
+			return "relic"
 		"upgrade_face_plus_one":
 			return "upgrade_plus"
 		"upgrade_face_shift":
@@ -766,7 +942,11 @@ func _offer_glyph(kind: String) -> String:
 			return "upgrade_six"
 		"upgrade_face_set":
 			return "upgrade_six"
+		"upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic":
+			return "die"
 		"upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias":
+			return "shop"
+		"upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight":
 			return "shop"
 		"remove_standard":
 			return "purge"
@@ -779,12 +959,20 @@ func _offer_color(kind: String) -> Color:
 			return DesignSystem.get_color("accent_gold", Color("#FBBF24"))
 		"buy_die":
 			return DesignSystem.get_color("accent", Color("#7C3AED"))
+		"upgrade_relic_gilded":
+			return DesignSystem.get_color("accent_gold", Color("#FBBF24"))
+		"upgrade_relic_holo", "upgrade_relic_prismatic":
+			return DesignSystem.get_color("accent_soft", Color("#A78BFA"))
 		"remove_standard":
 			return DesignSystem.get_color("danger", Color("#EF4444"))
-		"upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set":
+		"upgrade_face_plus_one", "upgrade_face_to_six", "upgrade_face_shift", "upgrade_face_set", "upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic":
 			return DesignSystem.get_color("accent_gold", Color("#FBBF24"))
 		"upgrade_shop_offer_bonus", "upgrade_shop_reroll_discount", "unlock_shop_sell_relics", "upgrade_shop_family_die_bias", "upgrade_shop_family_relic_bias", "upgrade_shop_family_upgrade_bias":
 			return DesignSystem.get_color("accent_soft", Color("#A78BFA"))
+		"upgrade_sheet_three_of_a_kind", "upgrade_sheet_four_of_a_kind", "upgrade_sheet_full_house", "upgrade_sheet_sequence_of_five", "upgrade_sheet_five_of_a_kind", "upgrade_sheet_low_chance", "upgrade_sheet_dirty_straight":
+			return DesignSystem.get_color("accent_gold", Color("#FBBF24"))
+		"grant_temp_relic_house_loaner":
+			return DesignSystem.get_color("accent_gold", Color("#FBBF24"))
 		_:
 			return DesignSystem.get_color("text", Color.WHITE)
 
@@ -833,20 +1021,61 @@ func _build_offer_tooltip(offer: Dictionary, sold: bool, can_buy: bool) -> Strin
 	var tooltip: String = Localization.textf("ui.shop.offer", {
 		"prefix": _offer_prefix(str(offer.get("kind", ""))),
 		"label": str(offer.get("label", Localization.text("ui.shop.offer_prefix.offer", "Offer"))),
-		"cost": int(offer.get("cost", 0)),
+		"cost": _offer_price_text(offer),
 		"description": str(offer.get("description", ""))
-	}, "{prefix} | {label} | {cost}G\n{description}")
+	}, "{prefix} | {label} | {cost}\n{description}")
 	var state_text: String = _offer_state_text(sold, can_buy)
 	if state_text != "":
 		tooltip += "\n" + state_text
 	return tooltip
 
 func _build_offer_hover_title(offer: Dictionary) -> String:
-	return "%s | %s | %sG" % [
+	return "%s | %s | %s" % [
 		_offer_prefix(str(offer.get("kind", ""))),
 		str(offer.get("label", Localization.text("ui.shop.offer_prefix.offer", "Offer"))),
-		int(offer.get("cost", 0))
+		_offer_price_text(offer)
 	]
+
+func _build_offer_rarity_badge(offer: Dictionary) -> PanelContainer:
+	var rarity: String = _offer_rarity(offer)
+	if rarity == "":
+		return null
+	return DesignSystem.build_badge(_offer_rarity_label(rarity), _offer_rarity_variant(rarity), "small")
+
+func _offer_rarity(offer: Dictionary) -> String:
+	var rarity: String = str(offer.get("rarity", ""))
+	if rarity != "":
+		return rarity
+	var cost: int = int(offer.get("cost", 0))
+	if cost >= 11:
+		return "legendary"
+	if cost >= 10:
+		return "rare"
+	if cost >= 8:
+		return "uncommon"
+	return "common"
+
+func _offer_rarity_variant(rarity: String) -> String:
+	match rarity:
+		"legendary":
+			return "danger"
+		"rare":
+			return "gold"
+		"uncommon":
+			return "accent"
+		_:
+			return "inset"
+
+func _offer_rarity_label(rarity: String) -> String:
+	match rarity:
+		"legendary":
+			return Localization.text("ui.shop.rarity.legendary", "Legendary")
+		"rare":
+			return Localization.text("ui.shop.rarity.rare", "Rare")
+		"uncommon":
+			return Localization.text("ui.shop.rarity.uncommon", "Uncommon")
+		_:
+			return Localization.text("ui.shop.rarity.common", "Common")
 
 func _build_offer_hover_body(offer: Dictionary, sold: bool, can_buy: bool) -> String:
 	var body: String = str(offer.get("description", ""))
@@ -869,7 +1098,8 @@ func _on_offer_mouse_entered(offer: Dictionary, sold: bool, can_buy: bool) -> vo
 		_hover_info_panel.visible = true
 
 func _on_offer_mouse_exited() -> void:
-	_clear_offer_hover()
+	_hover_offer_key = ""
+	_set_default_hover_info()
 
 func _clear_offer_hover() -> void:
 	_hover_offer_key = ""
@@ -879,6 +1109,14 @@ func _clear_offer_hover() -> void:
 		_hover_info_title.text = ""
 	if _hover_info_body != null:
 		_hover_info_body.text = ""
+
+func _set_default_hover_info() -> void:
+	if _hover_info_title != null:
+		_hover_info_title.text = Localization.text("ui.shop.hover_idle.title", "Infos offre")
+		_hover_info_title.modulate = DesignSystem.get_color("muted", Color("#9CA3AF"))
+	if _hover_info_body != null:
+		_hover_info_body.text = Localization.text("ui.shop.hover_idle.body", "Survole une offre pour voir sa description.")
+		_hover_info_body.modulate = DesignSystem.get_color("muted", Color("#9CA3AF"))
 
 func _offer_meta_line(offer: Dictionary) -> String:
 	if str(offer.get("kind", "")) != "buy_die":
@@ -902,9 +1140,54 @@ func _offer_meta_line(offer: Dictionary) -> String:
 			return "charmes +"
 		if str(offer.get("kind", "")) == "upgrade_shop_family_upgrade_bias":
 			return "services +"
+		if str(offer.get("kind", "")) == "upgrade_relic_gilded":
+			return Localization.text("ui.edition.gilded", "Gilded")
+		if str(offer.get("kind", "")) == "upgrade_relic_holo":
+			return Localization.text("ui.edition.holo", "Holo")
+		if str(offer.get("kind", "")) == "upgrade_relic_prismatic":
+			return Localization.text("ui.edition.prismatic", "Prismatic")
+		if str(offer.get("kind", "")) == "upgrade_die_foil":
+			return Localization.text("ui.edition.foil", "Foil")
+		if str(offer.get("kind", "")) == "upgrade_die_holo":
+			return Localization.text("ui.edition.holo", "Holo")
+		if str(offer.get("kind", "")) == "upgrade_die_prismatic":
+			return Localization.text("ui.edition.prismatic", "Prismatic")
+		if str(offer.get("kind", "")) == "upgrade_sheet_three_of_a_kind":
+			return Localization.text("category.three_of_a_kind.label", "Brelan")
+		if str(offer.get("kind", "")) == "upgrade_sheet_four_of_a_kind":
+			return Localization.text("category.four_of_a_kind.label", "Carre")
+		if str(offer.get("kind", "")) == "upgrade_sheet_full_house":
+			return Localization.text("category.full_house.label", "Full House")
+		if str(offer.get("kind", "")) == "upgrade_sheet_sequence_of_five":
+			return Localization.text("category.sequence_of_five.label", "Suite de 5")
+		if str(offer.get("kind", "")) == "upgrade_sheet_five_of_a_kind":
+			return Localization.text("category.five_of_a_kind.label", "Cinq identiques")
+		if str(offer.get("kind", "")) == "upgrade_sheet_low_chance":
+			return Localization.text("category.low_chance.label", "Chance basse")
+		if str(offer.get("kind", "")) == "upgrade_sheet_dirty_straight":
+			return Localization.text("category.dirty_straight.label", "Suite sale")
+		if str(offer.get("kind", "")) == "grant_temp_relic_house_loaner":
+			return "2 manches"
 		return ""
 	var die_data: Dictionary = offer.get("die", {})
 	return _format_faces(die_data.get("faces", []))
+
+func _offer_price_text(offer: Dictionary) -> String:
+	var cost: int = int(offer.get("cost", 0))
+	if str(offer.get("currency", "gold")) == "vip":
+		return Localization.textf("ui.shop.price.vip", {
+			"cost": cost
+		}, "{cost} VIP")
+	return Localization.textf("ui.shop.price.gold", {
+		"cost": cost
+	}, "{cost}G")
+
+func _offer_price_variant(offer: Dictionary, sold: bool, can_buy: bool) -> String:
+	if sold or not can_buy:
+		return "inset"
+	if str(offer.get("currency", "gold")) == "vip":
+		return "accent"
+	return "gold"
 
 func _offer_state_text(sold: bool, can_buy: bool) -> String:
 	if sold:
@@ -942,7 +1225,25 @@ func _build_die_label(die_data: Dictionary) -> String:
 func _target_die_button_text(pending_kind: String) -> String:
 	if pending_kind == "remove_standard":
 		return Localization.text("ui.shop.action.purge", "Purge This Die")
+	if pending_kind in ["upgrade_die_foil", "upgrade_die_holo", "upgrade_die_prismatic"]:
+		return Localization.text("ui.shop.action.apply_edition", "Apply Finish")
 	return Localization.text("ui.shop.action.select_die", "Select This Die")
+
+func _is_relic_edition_offer(kind: String) -> bool:
+	return kind in ["upgrade_relic_gilded", "upgrade_relic_holo", "upgrade_relic_prismatic"]
+
+func _edition_label(edition_kind: String) -> String:
+	match edition_kind:
+		"gilded":
+			return Localization.text("ui.edition.gilded", "Gilded")
+		"foil":
+			return Localization.text("ui.edition.foil", "Foil")
+		"holo":
+			return Localization.text("ui.edition.holo", "Holo")
+		"prismatic":
+			return Localization.text("ui.edition.prismatic", "Prismatic")
+		_:
+			return edition_kind.capitalize()
 
 func _face_button_text(pending_kind: String) -> String:
 	if pending_kind == "upgrade_face_to_six":
@@ -1066,6 +1367,9 @@ func _on_target_die_pressed(die_id: String) -> void:
 
 func _on_relic_pressed(relic_id: String) -> void:
 	AppState.select_shop_relic(relic_id)
+
+func _on_slot_pressed(slot_id: String) -> void:
+	AppState.select_shop_slot(slot_id)
 
 func _on_face_pressed(index: int) -> void:
 	AppState.select_shop_face(index)

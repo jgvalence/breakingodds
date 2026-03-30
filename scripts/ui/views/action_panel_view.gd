@@ -63,8 +63,8 @@ func update(snapshot: Dictionary) -> void:
 	var round_state: String = str(snapshot.get("round_state", "idle"))
 	var run_status: String = str(snapshot.get("run_status", "idle"))
 	var show_roll: bool = current_room_kind == "round" and round_state == "playing" and int(snapshot.get("rolls_left", 0)) > 0
-	var show_bank: bool = bool(snapshot.get("can_bank_round", false))
-	var show_continue: bool = bool(snapshot.get("can_continue_round", false))
+	var show_bank: bool = false
+	var show_continue: bool = false
 	var show_next_round: bool = bool(snapshot.get("can_start_next_round", false))
 	var show_restart: bool = run_status == "lost"
 	_root_panel.visible = show_restart or (current_room_kind == "round" and (show_roll or show_bank or show_continue or show_next_round))
@@ -140,6 +140,12 @@ func _build_bank_tooltip(snapshot: Dictionary) -> String:
 			"surplus": int(reward_preview.get("surplus_score", 0)),
 			"step": int(reward_preview.get("vip_step_score", 0))
 		}, "\nJetons VIP: +{vip} depuis {surplus} surplus ({step} par jeton)")
+	var chain_preview: Dictionary = snapshot.get("round_chain_preview", {})
+	if bool(snapshot.get("can_continue_round", false)) and bool(chain_preview.get("active", false)):
+		modifier_lines += Localization.textf("ui.actions.bank_reward.tooltip.chain", {
+			"chips": int(chain_preview.get("chip_bonus", 0)),
+			"mult": int(chain_preview.get("mult_bonus", 0))
+		}, "\nSi tu continues: prochain score +{chips} jetons et +{mult} Mult")
 	return Localization.textf("ui.actions.bank_reward.tooltip", {
 		"gold": int(reward_preview.get("gold", 0)),
 		"base": int(reward_preview.get("base_gold", 0)),

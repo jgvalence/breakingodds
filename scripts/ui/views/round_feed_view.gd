@@ -49,22 +49,24 @@ func update(snapshot: Dictionary) -> void:
 	var categories_remaining: int = int(snapshot.get("categories_remaining", 0))
 	var flow: String = str(snapshot.get("next_interstitial", "shop_only"))
 	var next_target: int = int(snapshot.get("next_round_target", 0))
+	var current_enemy: Dictionary = snapshot.get("current_enemy", {})
+	var enemy_label: String = str(current_enemy.get("label", Localization.text("ui.run.enemy.fallback", "Enemy")))
+	var enemy_hp_current: int = int(snapshot.get("enemy_hp_current", 0))
+	var enemy_hp_max: int = int(snapshot.get("enemy_hp_max", 0))
 
 	if run_status == "lost":
 		_title_label.text = Localization.text("ui.flow.title.lost", "Run Lost")
-		_detail_label.text = Localization.text("ui.flow.detail.lost", "You ran out of scoring lines before beating the target. Start a fresh table from the menu.")
+		_detail_label.text = Localization.textf("ui.flow.detail.lost", {
+			"enemy": enemy_label,
+			"hp": enemy_hp_current,
+			"max_hp": enemy_hp_max
+		}, "{enemy} survived at {hp}/{max_hp} HP. Start a fresh table from the menu.")
 	elif current_room_kind == "hub":
 		_title_label.text = Localization.text("ui.flow.title.hub", "Room Hub")
 		_detail_label.text = Localization.text("ui.flow.detail.hub", "Pick the next room. Completed rooms stay behind you; available rooms can be entered now.")
 	elif round_state == "curse":
 		_title_label.text = Localization.text("ui.flow.title.curse", "House Penalty")
 		_detail_label.text = Localization.text("ui.flow.detail.curse", "The house forces a new penalty onto the run. Take it, then return to the hub.")
-	elif round_state == "cash_out":
-		_title_label.text = Localization.text("ui.flow.title.cash_out", "Decision Point")
-		_detail_label.text = Localization.textf("ui.flow.detail.cash_out", {
-			"gold": int(reward_preview.get("gold", 0)),
-			"categories": categories_remaining
-		}, "You reached the target. Bank {gold} gold now, or keep pushing with {categories} categories left.")
 	elif round_state == "event":
 		_title_label.text = Localization.text("ui.flow.title.event", "House Deal")
 		_detail_label.text = Localization.text("ui.flow.detail.event", "The house is offering a bargain. Resolve it first, then the market opens.")
@@ -72,50 +74,55 @@ func update(snapshot: Dictionary) -> void:
 		_title_label.text = Localization.text("ui.flow.title.shop", "Market Phase")
 		_detail_label.text = Localization.textf("ui.flow.detail.shop", {
 			"target": next_target
-		}, "Buy upgrades, trim the bag, then start the next round at target {target}.")
+		}, "Buy upgrades, trim the bag, then start the next fight at {target} HP.")
 	elif round_state == "between_rounds":
 		_title_label.text = Localization.text("ui.flow.title.between_rounds", "Round Cleared")
 		_detail_label.text = Localization.textf("ui.flow.detail.between_rounds", {
-			"target": next_target
-		}, "The table is clear. Start the next round when ready. Next target: {target}.")
+			"target": next_target,
+			"gold": int(snapshot.get("last_reward", {}).get("gold", 0)),
+			"overkill": int(snapshot.get("enemy_overkill_damage", 0))
+		}, "The enemy is down. +{gold} gold secured. Overkill on the kill shot: {overkill}. Next foe: {target} HP.")
 	else:
 		_title_label.text = Localization.text("ui.flow.title.playing", "Current Goal")
 		var detail_key: String = "ui.flow.detail.playing_shop_only"
-		var fallback: String = "Beat the target, then visit the market."
+		var fallback: String = "Kill the enemy, then visit the market."
 		match flow:
 			"curse_event_shop":
 				detail_key = "ui.flow.detail.playing_curse_event_shop"
-				fallback = "Beat the target, then take a curse, resolve an event, and visit the market."
+				fallback = "Kill the enemy, then take a curse, resolve an event, and visit the market."
 			"curse_shop_only":
 				detail_key = "ui.flow.detail.playing_curse_shop_only"
-				fallback = "Beat the target, then take a curse and visit the market."
+				fallback = "Kill the enemy, then take a curse and visit the market."
 			"event_shop":
 				detail_key = "ui.flow.detail.playing_event_shop"
-				fallback = "Beat the target, then resolve the House Deal and visit the market."
+				fallback = "Kill the enemy, then resolve the House Deal and visit the market."
 		_detail_label.text = Localization.text(detail_key, fallback)
 
-	var history_text: String = _build_history_text(last_resolution)
+	var history_text: String = _build_history_text(last_resolution, snapshot)
 	_history_panel.visible = history_text != ""
 	_history_label.text = history_text
 
-func _build_history_text(last_resolution: Dictionary) -> String:
+func _build_history_text(last_resolution: Dictionary, snapshot: Dictionary) -> String:
 	if not last_resolution.is_empty():
+		var snapshot_enemy: Dictionary = snapshot.get("current_enemy", {})
 		var key: String = "ui.flow.history.scored"
-		var fallback: String = "{label} scored {score}. Round total {round_score} / {round_target}."
+		var fallback: String = "{label} hits for {score}. Damage {round_score}. {enemy} {enemy_hp}/{enemy_hp_max} HP."
 		var breakdown: String = ScoreBreakdownFormatterClass.format_compact(
 			int(last_resolution.get("base_chips", last_resolution.get("base_score", 0))),
 			int(last_resolution.get("chip_bonus", last_resolution.get("bonus", 0))),
-			int(last_resolution.get("mult", 1)),
-			float(last_resolution.get("xmult", last_resolution.get("multiplier", 1.0)))
+			int(last_resolution.get("mult", 1))
 		)
-		if int(last_resolution.get("chip_bonus", last_resolution.get("bonus", 0))) > 0 or int(last_resolution.get("mult_bonus", 0)) > 0 or absf(float(last_resolution.get("xmult", last_resolution.get("multiplier", 1.0))) - 1.0) > 0.001:
+		if int(last_resolution.get("chip_bonus", last_resolution.get("bonus", 0))) > 0 or int(last_resolution.get("mult_bonus", 0)) > 0:
 			key = "ui.flow.history.scored_bonus"
-			fallback = "{label} scored {score} from {breakdown}. Round total {round_score} / {round_target}."
+			fallback = "{label} hits for {score} from {breakdown}. Damage {round_score}. {enemy} {enemy_hp}/{enemy_hp_max} HP."
 		return Localization.textf(key, {
 			"label": str(last_resolution.get("label", "Unknown")),
 			"score": int(last_resolution.get("score", 0)),
 			"breakdown": breakdown,
 			"round_score": int(last_resolution.get("round_score", 0)),
-			"round_target": int(last_resolution.get("round_target", 0))
+			"round_target": int(last_resolution.get("round_target", 0)),
+			"enemy": str(last_resolution.get("enemy_label", snapshot_enemy.get("label", Localization.text("ui.run.enemy.fallback", "Enemy")))),
+			"enemy_hp": int(last_resolution.get("enemy_hp_after", snapshot.get("enemy_hp_current", 0))),
+			"enemy_hp_max": int(last_resolution.get("enemy_hp_max", snapshot.get("enemy_hp_max", 0)))
 		}, fallback)
 	return ""

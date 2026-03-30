@@ -405,6 +405,7 @@ func _add_background_layers() -> void:
 
 	if _app_mode == "run":
 		_score_fx_overlay = ScoreFxOverlayClass.new()
+		_score_fx_overlay.source_revealed.connect(_on_score_source_revealed)
 		add_child(_score_fx_overlay)
 	else:
 		_score_fx_overlay = null
@@ -500,22 +501,29 @@ func _play_round_fx(snapshot: Dictionary, next_round_state: String, next_run_sta
 		return
 	if next_resolution_signature != "" and next_resolution_signature != "{}" and next_resolution_signature != _last_resolution_signature:
 		_score_fx_overlay.show_score_popup(snapshot.get("last_resolution", {}))
+	var current_enemy: Dictionary = snapshot.get("current_enemy", {})
+	var current_enemy_label: String = str(current_enemy.get("label", Localization.text("ui.run.enemy.fallback", "Enemy")))
 	if next_round_state == "cash_out" and _last_round_state != "cash_out":
 		_score_fx_overlay.show_target_broken(
 			int(snapshot.get("round_score", 0)),
 			int(snapshot.get("round_target", 0)),
-			snapshot.get("reward_preview", {})
+			snapshot.get("reward_preview", {}),
+			snapshot.get("round_chain_preview", {}),
+			current_enemy_label
 		)
 	elif next_round_state == "between_rounds" and _last_round_state != "between_rounds":
 		_score_fx_overlay.show_round_cleared(
 			snapshot.get("last_reward", {}),
-			int(snapshot.get("next_round_target", 0))
+			int(snapshot.get("next_round_target", 0)),
+			_find_next_available_enemy_label(snapshot)
 		)
 	if next_run_status == "lost" and _last_run_status != "lost":
 		_score_fx_overlay.show_run_lost(
 			int(snapshot.get("round_number", 0)),
 			int(snapshot.get("round_score", 0)),
-			int(snapshot.get("round_target", 0))
+			int(snapshot.get("round_target", 0)),
+			current_enemy_label,
+			int(snapshot.get("enemy_hp_current", 0))
 		)
 
 func _resolve_layout_kind(snapshot: Dictionary) -> String:
@@ -525,3 +533,35 @@ func _resolve_layout_kind(snapshot: Dictionary) -> String:
 	if room_kind == "hub":
 		return "hub"
 	return "room"
+
+func _find_next_available_enemy_label(snapshot: Dictionary) -> String:
+	var target_round_number: int = int(snapshot.get("round_number", 0)) + 1
+	for room_data in snapshot.get("hub_cycle_rooms", []):
+		if not (room_data is Dictionary):
+			continue
+		if int(room_data.get("round_number", 0)) != target_round_number:
+			continue
+		var choice_enemies: Array = room_data.get("choice_enemies", [])
+		for choice_data in room_data.get("choice_enemies", []):
+			if choice_data is Dictionary and bool(choice_data.get("selected", false)):
+				return str(choice_data.get("label", Localization.text("ui.run.enemy.fallback", "Enemy")))
+		if not choice_enemies.is_empty():
+			return Localization.text("ui.hub.room.choose_enemy", "Choose Opponent")
+	for room_data in snapshot.get("room_route", []):
+		if not (room_data is Dictionary):
+			continue
+		if not bool(room_data.get("clickable", false)):
+			continue
+		var enemy_data: Dictionary = room_data.get("enemy", {})
+		if enemy_data.is_empty():
+			continue
+		return str(enemy_data.get("label", Localization.text("ui.run.enemy.fallback", "Enemy")))
+	return Localization.text("ui.run.enemy.fallback", "Enemy")
+
+func _on_score_source_revealed(source_type: String, source_id: String) -> void:
+	if source_id == "":
+		return
+	if source_type == "relic" and _relic_panel_view != null:
+		_relic_panel_view.highlight_relic(source_id)
+	elif source_type == "die" and _active_dice_view != null:
+		_active_dice_view.highlight_die(source_id)
